@@ -37,12 +37,15 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && brain.state !== 'off') keepAwake(); });
 
+// Some browsers never answer fullscreen/orientation/wake-lock requests; never let that stall waking up.
+const within = (p, ms = 1500) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
+
 async function boot() {
   document.getElementById('wake').classList.add('hidden');
   audioCtx();
-  try { await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch (e) {}
-  try { await screen.orientation?.lock?.('landscape'); } catch (e) {}
-  keepAwake();
+  try { await within(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })); } catch (e) {}
+  try { await within(screen.orientation?.lock?.('landscape')); } catch (e) {}
+  within(keepAwake());
   startMotion();
   startBattery();
 
