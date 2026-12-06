@@ -33,6 +33,8 @@ Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brai
 - It remembers what he tells it ("my favourite animal is a shark", "I have a dog named Max", "my birthday is May 3") and can answer "what's my favourite animal?", "what do you know about me?", "how many sleeps until Christmas?".
 - Games by voice: "let's invent something", "let's pretend", "tell me a story", "ask me a question", "what does a cow say", "what's five plus three".
 - It's all built in. No AI service. Turning his voice into words uses Android's speech recognition, which usually needs Wi-Fi.
+- **It gets curious about new things.** When he mentions someone or something it doesn't know ("I played with Ethan", "we went to Costco", "I watched Bluey"), it works out whether it's a person, pet, animal, place, food, show or thing (or asks), then asks questions that fit and remembers the answers. If an answer mentions something else new, it asks about that too (one level deep). Later it brings them up: "Ethan! He's your best friend, you like to play tag together!"
+- You can see and delete what it has learned in the parent menu under **Things it has learned**.
 - To add things for it to talk about, edit `js/chat-topics.js`.
 
 ## Parent menu

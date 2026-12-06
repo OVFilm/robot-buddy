@@ -8,6 +8,7 @@ import { vision, teachFace, forgetFaces } from './vision.js';
 import { battery, pauseMic } from './senses.js';
 import { brain, emote, speak } from './brain.js';
 import { EXPRESSIONS } from './face.js';
+import { allKnown, forget, recall } from './learn.js';
 import * as B from './body.js';
 
 const $ = (id) => document.getElementById(id);
@@ -182,6 +183,8 @@ function openParent() {
 
     <h3>Markers &amp; memory</h3>
     <button class="ghost" id="pMarkers">Printable markers (cards, cubes, tools)</button>
+    <h3>Things it has learned</h3>
+    <div id="pLearned" style="font-size:14px"></div>
     <button class="ghost" id="pExport">Copy memory backup</button>
     <button class="danger" id="pReset">Reset everything</button>
   `;
@@ -242,6 +245,15 @@ function openParent() {
   $('pFwd').onclick = async () => { await B.drive(0.4, 0.4, 500); await sleep(700); await B.drive(-0.4, -0.4, 500); };
   $('pRelax').onclick = () => B.relax();
   $('pMarkers').onclick = () => window.open('markers.html', '_blank');
+  const showLearned = () => {
+    const list = allKnown().sort((a, b) => b.learned - a.learned);
+    const k = mem.kid || {};
+    const about = [k.age && `age ${k.age}`, k.favFood && `food: ${k.favFood}`, k.favAnimal && `animal: ${k.favAnimal}`, k.favColour && `colour: ${k.favColour}`, ...(k.pets || []).map((p) => `${p.kind} ${p.name}`), ...(k.friends || []).map((f) => `friend ${f}`)].filter(Boolean);
+    $('pLearned').innerHTML = (about.length ? `<div style="opacity:.8;margin-bottom:6px">About ${mem.kidName || 'him'}: ${about.join(' · ')}</div>` : '') +
+      (list.length ? list.map((e) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #ffffff14"><span><b>${e.name}</b> <i>(${e.kind || '?'})</i> ${e.kind ? (recall(e) || '') : ''}</span><button class="ghost" data-forget="${e.word}" style="padding:2px 10px">✕</button></div>`).join('') : '<i>Nothing yet. It learns when he tells it about new people, places and things.</i>');
+    $('pLearned').querySelectorAll('[data-forget]').forEach((b) => (b.onclick = () => { forget(b.dataset.forget); showLearned(); }));
+  };
+  showLearned();
   $('pExport').onclick = async () => { try { await navigator.clipboard.writeText(exportMemory()); alert('Copied'); } catch (e) { prompt('Copy this:', exportMemory()); } };
   $('pReset').onclick = () => { if (confirm('Erase names, faces and settings?')) resetMemory(); };
 }

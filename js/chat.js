@@ -8,6 +8,7 @@ import { pauseMic } from './senses.js';
 import { vision } from './vision.js';
 import { brain, emote, speak, doCommand } from './brain.js';
 import * as B from './body.js';
+import * as L from './learn.js';
 import { TOPICS, ANIMAL_SOUNDS, INVENT, PRETEND, MORE_JOKES, MORE_RIDDLES, MORE_WYR, CHAT_QUESTIONS, CHAT_REPLIES } from './chat-topics.js';
 
 // ---------- Memory about Kaleb ----------
@@ -336,7 +337,12 @@ export async function converse(raw) {
     if (!kidMem.dislikes.includes(x)) { kidMem.dislikes.push(x); save(); }
     emote('grumpy', 2000); return line(`No ${x}? Okay! I'll tell ${x} to stay away! Beep!`, 'grumble');
   }
+  // New people/places/things he mentions: get curious before the generic "tell me more".
+  L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
+  const early = L.findUnknown(raw, t);
+  if (early && early.sure && !L.findKnown(t)) return startLearning(early, 0);
   if (has(t, 'i went to', 'today i', 'i played', 'we went', 'i saw')) {
+    if (early && !findTopic(t)) return startLearning(early, 0);
     kidMem.news.push({ t: Date.now(), text: raw.slice(0, 80) }); kidMem.news = kidMem.news.slice(-10); save();
     emote('surprised', 2000);
     return ask(pick(['Whoa, cool! What was the best part?', 'No way! Tell me more!', 'That sounds so fun! Did you have a good time?']), 'excited', { type: 'free', reply: () => pick(['That sounds amazing!', 'Wow! I wish I was there!', 'Beep beep! Best day ever!']) });
@@ -420,9 +426,36 @@ export async function converse(raw) {
   ];
   for (const [w, c] of cmdMap) if (has(t, w)) { doCommand(c); return false; }
 
+  // 8b) Curiosity: things it has learned, and new things it hasn't heard of.
+  L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
+  const taught = L.taughtKind(t);
+  if (taught && taught.kind) {
+    let e = L.findKnown(` ${taught.word} `) || L.addEntry(taught.word, cap(taught.word), taught.kind);
+    if (!e.kind || e.kind !== taught.kind) L.setKind(e, taught.kind);
+    emote('joy', 2000);
+    await speak(`${e.name} is ${L.KINDS[e.kind].label}! Got it!`, { mood: 'excited' });
+    return askLearn(e, 0, 0);
+  }
+  const askedWord = L.askedAbout(t);
+  if (askedWord) {
+    const e = L.findKnown(` ${askedWord} `);
+    if (e && e.kind) { L.noteMention(e); emote('proud', 2500); await speak(`${e.name}! I know! ${cap(L.recall(e))}!`, { mood: 'excited' }); return Math.random() < 0.5 ? askLearn(e, 0, 1) : false; }
+    if (!findTopic(t)) return startLearning({ word: askedWord, display: cap(askedWord) }, 0, `Hmm, ${cap(askedWord)}? I don't know! Can you teach me?`);
+  }
+  const known = L.findKnown(t);
+  if (known && known.kind) {
+    L.noteMention(known);
+    emote('joy', 2500); SFX.happy();
+    await speak(`${known.name}! ${cap(L.recall(known))}! I remember!`, { mood: 'excited' });
+    return Math.random() < 0.6 ? askLearn(known, 0, 1) : false;
+  }
+  const unknown = L.findUnknown(raw, t);
+  if (unknown && unknown.sure) return startLearning(unknown, 0);
+
   // 9) He mentioned something the robot knows about: chat about it.
   const topic = findTopic(t);
   if (topic) return topicChat(topic, t);
+  if (unknown) return startLearning(unknown, 0);
 
   // 10) Didn't understand: react playfully, never say "error".
   return fallback(t);
@@ -540,6 +573,35 @@ async function handlePending(p, t, raw) {
       emote('happy', 2000);
       return line(p.reply(t), 'happy');
     }
+    case 'learnKind': {
+      const e = kbGet(p.word); if (!e) return undefined;
+      const kind = L.kindFromAnswer(t);
+      if (!kind) {
+        if (has(t, 'i dont know', 'dunno', 'nothing', 'never mind')) { L.forget(e.word); return line('Okay! It\'s a mystery! Beep boop.', 'curious'); }
+        if ((p.tries || 0) >= 1) return line(`That's okay! You can tell me about ${e.name} later.`, 'happy');
+        return ask(`Hmm, I didn't get that. Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { ...p, tries: (p.tries || 0) + 1 });
+      }
+      L.setKind(e, kind);
+      emote('joy', 2000);
+      await speak(L.KINDS[kind].intro(e.name), { mood: 'excited' });
+      return askLearn(e, p.depth, 0);
+    }
+    case 'learnQ': {
+      const e = kbGet(p.word); if (!e) return undefined;
+      const reply = L.recordAnswer(e, p.slot, t, raw);
+      emote('joy', 1800);
+      await speak(reply || pick(['Hmm, okay!', 'Interesting! Beep!', 'Ooh!']), { mood: 'excited' });
+      // Recursive curiosity: his answer mentioned something else new. Follow it once.
+      if (p.depth < 1) {
+        L.setExtraKnown([mem.kidName, mem.robotName, e.word, ...kidMem.pets.map((x) => x.name), ...kidMem.friends]);
+        const u = L.findUnknown(raw, t);
+        if (u && u.word !== e.word) {
+          await speak(`Wait... what's ${u.display}?`, { mood: 'curious' });
+          return startLearning(u, p.depth + 1);
+        }
+      }
+      return askLearn(e, p.depth, p.count);
+    }
     case 'invent': {
       const idea = clean(t.trim().replace(/^(it should|it can|it will|make it|it could|a|an)\s+/, ''), 6) || 'something awesome';
       if (p.stage === 1) {
@@ -566,6 +628,25 @@ async function handlePending(p, t, raw) {
   }
   return undefined;
 }
+
+// ---------- Learning about new things ----------
+async function startLearning(u, depth, opener) {
+  const e = L.findKnown(` ${u.word} `) || L.addEntry(u.word, u.display, u.kind, { rel: u.rel });
+  emote('curious', 0, 'question');
+  if (e.kind) {
+    await speak(L.KINDS[e.kind].intro(e.name), { mood: 'excited' });
+    return askLearn(e, depth, 0);
+  }
+  return ask(`${opener || `${e.name}? I don't know ${e.name}!`} Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { type: 'learnKind', word: e.word, depth });
+}
+// Ask the next question about something (count = questions asked so far in this chat).
+async function askLearn(e, depth, count) {
+  const q = L.nextQuestion(e);
+  if (!q || count >= 3) { emote('happy', 2000); return line(pick([`Cool! Now I know about ${e.name}!`, `Beep! ${e.name}, saved to my brain!`, `Thanks for teaching me about ${e.name}!`]), 'happy'); }
+  emote('curious', 0);
+  return ask(q.text, 'curious', { type: 'learnQ', word: e.word, slot: q.slot, depth, count: count + 1 });
+}
+const kbGet = (w) => (mem.knowledge || {})[w];
 
 function findTopic(t) {
   for (const [name, tp] of Object.entries(TOPICS)) if (tp.words.some((w) => has(t, w))) return name;
@@ -750,6 +831,10 @@ export async function startChat() {
   const options = [];
   if (unasked.length) options.push(['ask', 4]);
   if (kidMem.favFood || kidMem.favAnimal || kidMem.pets.length || kidMem.friends.length || kidMem.likes.length) options.push(['callback', 3]);
+  const curious = L.curiousAbout();
+  if (curious) options.push(['curious', 3]);
+  const knownThing = L.anyKnown();
+  if (knownThing) options.push(['knownThing', 1.5]);
   options.push(['fact', 1.5], ['riddle', 1], ['wyr', 1], ['knock', 1], ['joke?', 1], ['feelings', 1], ['chatq', 2.5], ['topic', 2.5], ['invent', 0.7], ['pretend', 0.7]);
   if (hour < 10 && now - (kidMem.askedMorningAt || 0) > 12 * 3600 * 1000) options.push(['morning', 4]);
   if (hour >= 15 && hour <= 19 && now - (kidMem.askedDayAt || 0) > 6 * 3600 * 1000) options.push(['day', 4]);
@@ -797,6 +882,25 @@ export async function startChat() {
         return ask(pick(['Isn\'t that cool?', 'Did you know that?']), 'curious', { type: 'free', reply: () => pick(tp.replies) });
       }
       return ask(`${K()}, ${fresh(tp.questions, name + 'q')}`, 'curious', { type: 'free', reply: () => pick(tp.replies) });
+    }
+    case 'curious': {
+      const r = L.recall(curious);
+      emote('curious', 0);
+      await speak(`Hey ${K()}! I was thinking about ${curious.name}. ${cap(r)}.`, { mood: 'curious' });
+      return askLearn(curious, 1, 0);
+    }
+    case 'knownThing': {
+      const e = knownThing;
+      const lines = {
+        person: [`How is ${e.name} doing?`, `Did you see ${e.name} today?`],
+        place: [`Have you been to ${e.name} lately?`, `When are we going to ${e.name}?`],
+        animal: [`I was dreaming about ${e.name}s! Do you think a ${e.name} would like me?`],
+        food: [`Did you have any ${e.name} today?`],
+        thing: [`Have you played with ${e.name} today?`],
+        show: [`Did you watch ${e.name} today?`],
+      }[e.kind] || [`Tell me more about ${e.name}!`];
+      emote('happy', 0);
+      return ask(pick(lines), 'curious', { type: 'free', reply: () => pick(['Cool! Thanks for telling me!', 'Beep! I love hearing about that!', 'Awesome!']) });
     }
     case 'invent': return inventGame();
     case 'pretend': return pretendGame();

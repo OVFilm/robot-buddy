@@ -78,7 +78,7 @@ async function boot() {
     await wakeUp();
   }
   setTimeout(calibrateMotion, 1500);
-  if (isBedtime(mem.settings)) setTimeout(() => speak('It\'s almost bedtime... I\'m a little sleepy.'), 4000);
+  if (isBedtime(mem.settings)) setTimeout(() => { if (!brain.chatting) speak('It\'s almost bedtime... I\'m a little sleepy.', { react: true }); }, 4000);
 }
 
 document.getElementById('wake').addEventListener('click', boot, { once: true });
