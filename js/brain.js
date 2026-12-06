@@ -33,7 +33,19 @@ const vibrate = (p) => navigator.vibrate && navigator.vibrate(p);
 // ---------- Droid-style talking ----------
 // Mostly expressive beeps, with short words mixed in (setting: beeps | mix | words).
 const EXPR_MOOD = { happy: 'happy', joy: 'excited', love: 'happy', laugh: 'excited', proud: 'happy', sad: 'sad', scared: 'scared', angry: 'angry', grumpy: 'grumble', curious: 'curious', surprised: 'excited', hungry: 'sad', sleepy: 'sad', bored: 'grumble', focused: 'neutral', dizzy: 'curious' };
-export async function speak(text, opts = {}) {
+// One voice at a time: lines wait their turn instead of cutting each other off.
+// Reactions (opts.react) are simply skipped if it's already talking.
+let speechChain = Promise.resolve(), speechDepth = 0;
+export function isSpeaking() { return speechDepth > 0; }
+export function speak(text, opts = {}) {
+  if (opts.react && speechDepth > 0) return Promise.resolve(false);
+  if (speechDepth >= 2 && !opts.important) return Promise.resolve(false);
+  speechDepth++;
+  const run = speechChain.then(() => speakNow(text, opts)).catch(() => {}).finally(() => { speechDepth--; });
+  speechChain = run;
+  return run;
+}
+async function speakNow(text, opts) {
   const style = mem.settings.voiceStyle || 'mix';
   const mood = opts.mood || EXPR_MOOD[face.expr] || 'neutral';
   if (style === 'beeps') { await sleep(chatter(mood, 3 + Math.min(10, Math.round(text.length / 6)))); return; }
@@ -135,7 +147,7 @@ function onPet() {
   emote(Math.random() < 0.3 ? 'love' : 'happy', 2200, Math.random() < 0.5 ? 'blush' : undefined);
   SFX.purr();
   vibrate([30, 40, 30, 40, 30]);
-  if (Math.random() < 0.25 && !speaking) speak(pick(['Hehe, that tickles!', 'I like that!', 'Mmm, more please!', `Thanks, ${kid()}!`]));
+  if (Math.random() < 0.25 && !speaking) speak(pick(['Hehe, that tickles!', 'I like that!', 'Mmm, more please!', `Thanks, ${kid()}!`]), { react: true });
 }
 
 function onTap(pos) {
@@ -149,7 +161,7 @@ function onTap(pos) {
     brain.pokes = [];
     emote('grumpy', 2500);
     SFX.angry();
-    speak(pick(['Hey! Stop poking me!', 'Boop boop boop! Okay, enough!', 'That\'s my face!']));
+    speak(pick(['Hey! Stop poking me!', 'Boop boop boop! Okay, enough!', 'That\'s my face!']), { react: true });
   } else if (brain.pokes.length >= 3) {
     emote('surprised', 900); beep('excited', 4);
   } else {
@@ -159,41 +171,59 @@ function onTap(pos) {
 
 async function onPickedUp() {
   B.stop();
-  if (brain.state === 'night') return;
+  if (brain.state === 'night' || !mayReact('pickedUp')) return;
   if (brain.state === 'asleep') await wakeUp();
   act(async () => {
     emote('scared', 3000);
     SFX.scared();
-    await speak(pick(['Whoa! Put me down!', 'Woah, I\'m flying!', 'Hey! Where are we going?']));
-  }, { urgent: true });
+    await speak(pick(['Whoa! Put me down!', 'Woah, I\'m flying!', 'Hey! Where are we going?']), { react: true });
+  });
 }
 
 function onShaken() {
   B.stop();
-  if (brain.state !== 'awake') wakeUp();
+  if (brain.state !== 'awake') { wakeUp(); return; }
+  if (!mayReact('shaken')) return;
   act(async () => {
     emote('dizzy', 3500);
     SFX.dizzy();
     vibrate(300);
     await sleep(600);
-    await speak('Woooah... everything is spinning...', { rate: 0.85 });
-  }, { urgent: true });
+    await speak('Woooah... everything is spinning...', { rate: 0.85, react: true });
+  });
+}
+
+// Sensor reactions are rationed so they never pile up: one every few seconds, none during
+// games or conversations, and while the phone is in a hand (no robot body) motion is mostly ignored.
+let lastReaction = 0;
+function mayReact(kind) {
+  const now = performance.now();
+  const onBody = B.body.connected;
+  if (brain.game || brain.chatting) return false;
+  if (!onBody && (kind === 'tipped' || kind === 'pickedUp')) return false;
+  const gap = { shaken: 8000, pickedUp: 8000, tipped: 4000, covered: onBody ? 6000 : 15000 }[kind] || 6000;
+  if (now - lastReaction < gap) return false;
+  if (brain.busy && kind !== 'tipped') return false;
+  lastReaction = now;
+  return true;
 }
 
 let tippedTimer = null;
 function onTipped() {
   B.stop();
+  if (!mayReact('tipped')) return;
   if (brain.state !== 'awake') wakeUp();
-  const cry = () => { emote('scared', 0, 'tears'); SFX.scared(); speak(`Help! I fell over! ${kid()}, can you help me?`); };
+  const cry = () => { if (!B.body.connected) { clearInterval(tippedTimer); tippedTimer = null; return; } emote('scared', 0, 'tears'); SFX.scared(); speak(`Help! I fell over! ${kid()}, can you help me?`, { react: true }); };
   cry();
   clearInterval(tippedTimer);
-  tippedTimer = setInterval(cry, 7000);
+  tippedTimer = setInterval(cry, 9000);
 }
 function onUpright() {
-  clearInterval(tippedTimer);
+  if (!tippedTimer) return;
+  clearInterval(tippedTimer); tippedTimer = null;
   emote('joy', 2500);
   SFX.happy();
-  speak('Phew! Thank you!');
+  speak('Phew! Thank you!', { react: true });
 }
 
 function onFaceAppeared(f) {
@@ -248,15 +278,19 @@ function onClap() {
   B.happyBounce();
 }
 
+let coveredReacted = false;
 function onCovered() {
-  if (brain.game === 'peekaboo' || brain.state !== 'awake' || brain.busy) return;
+  coveredReacted = false;
+  if (brain.state !== 'awake' || !mayReact('covered')) return;
+  coveredReacted = true;
   emote('curious', 0, 'question');
-  speak(pick(['Hey! Who turned off the lights?', 'Where did everybody go?']));
+  speak(pick(['Hey! Who turned off the lights?', 'Where did everybody go?']), { react: true });
 }
 function onUncovered() {
-  if (brain.game === 'peekaboo' || brain.state !== 'awake' || brain.busy) return;
+  if (!coveredReacted || brain.game || brain.chatting || brain.state !== 'awake') return;
+  coveredReacted = false;
   emote('laugh', 2000); SFX.giggle();
-  speak('Peekaboo! There you are!');
+  speak('Peekaboo! There you are!', { react: true });
 }
 
 function onDark() {

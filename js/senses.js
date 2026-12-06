@@ -58,32 +58,48 @@ export function startMotion() {
 let analyser = null, micPaused = false, floor = 0.02, lastClap = 0;
 export function pauseMic(p) { micPaused = p; }
 
-export function startMicMeter(stream) {
+// The mic is shared: claps/parrot use it normally, but Android's speech recognition
+// can't hear anything while we hold it, so we release it while listening for words.
+let micStream = null, micSrc = null, meterRunning = false;
+export const getMicStream = () => micStream;
+export async function openMic() {
+  if (micStream && micStream.getAudioTracks().some((t) => t.readyState === 'live')) return micStream;
+  micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false } });
   const a = audioCtx();
-  const src = a.createMediaStreamSource(stream);
+  try { micSrc?.disconnect(); } catch (e) {}
+  micSrc = a.createMediaStreamSource(micStream);
   analyser = a.createAnalyser();
   analyser.fftSize = 1024;
-  src.connect(analyser); // not connected to speakers
-  const buf = new Float32Array(analyser.fftSize);
-  const tick = () => {
-    if (!micPaused && analyser) {
-      analyser.getFloatTimeDomainData(buf);
-      let sum = 0, peak = 0;
-      for (let i = 0; i < buf.length; i++) { const s = buf[i]; sum += s * s; if (Math.abs(s) > peak) peak = Math.abs(s); }
-      const rms = Math.sqrt(sum / buf.length);
-      const now = performance.now();
-      // A clap is a sudden sharp peak well above the room's background level.
-      if (peak > 0.5 && rms > floor * 6 && now - lastClap > 1500) {
-        lastClap = now;
-        bus.emit('clap', { level: peak });
-      } else if (rms > floor * 3.5 && rms > 0.08) {
-        bus.emit('loud', { level: rms });
-      }
-      floor = floor * 0.995 + Math.min(rms, 0.1) * 0.005;
+  micSrc.connect(analyser); // not connected to speakers
+  if (!meterRunning) { meterRunning = true; meterTick(); }
+  bus.emit('micStream', micStream);
+  return micStream;
+}
+export function releaseMic() {
+  if (!micStream) return;
+  micStream.getTracks().forEach((t) => t.stop());
+  try { micSrc?.disconnect(); } catch (e) {}
+  micStream = null; micSrc = null; analyser = null;
+}
+const buf = new Float32Array(1024);
+function meterTick() {
+  if (!micPaused && analyser) {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0, peak = 0;
+    for (let i = 0; i < buf.length; i++) { const v = buf[i]; sum += v * v; if (Math.abs(v) > peak) peak = Math.abs(v); }
+    const rms = Math.sqrt(sum / buf.length);
+    const now = performance.now();
+    bus.emit('micLevel', rms);
+    // A clap is a sudden sharp peak well above the room's background level.
+    if (peak > 0.5 && rms > floor * 6 && now - lastClap > 1500) {
+      lastClap = now;
+      bus.emit('clap', { level: peak });
+    } else if (rms > floor * 3.5 && rms > 0.08) {
+      bus.emit('loud', { level: rms });
     }
-    setTimeout(tick, 60);
-  };
-  tick();
+    floor = floor * 0.995 + Math.min(rms, 0.1) * 0.005;
+  }
+  setTimeout(meterTick, 60);
 }
 
 // ---------- Battery ----------

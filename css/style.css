@@ -48,3 +48,5 @@ html, body { margin: 0; height: 100%; background: #000; color: #dff; overflow: h
 .grid button span { font-size: 2.6vmin; margin-top: .6vmin; color: #9dd; font-weight: 600; }
 .grid button:active { transform: scale(.94); background: #0f3434; }
 @media (orientation: portrait) { .grid { grid-template-columns: repeat(3, 1fr); } .grid button { font-size: 14vmin; } .grid button span { font-size: 4vmin; } }
+
+#heard { position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 6px 14px; border-radius: 16px; background: rgba(47,230,208,.15); color: #bff; font: 600 18px system-ui, sans-serif; z-index: 6; text-align: center; }

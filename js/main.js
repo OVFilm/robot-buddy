@@ -5,7 +5,9 @@ import { mem } from './memory.js';
 import { Face } from './face.js';
 import { audioCtx, setVolume, SFX } from './sound.js';
 import { setMicStream, say } from './voice.js';
-import { startMotion, startMicMeter, startBattery, isBedtime, calibrateMotion } from './senses.js';
+import { bus as _bus } from './bus.js';
+_bus.on('micStream', (m) => setMicStream(m));
+import { startMotion, openMic, startBattery, isBedtime, calibrateMotion } from './senses.js';
 import { startCamera, vision } from './vision.js';
 import { brain, attachFace, startBrain, wakeUp, goToSleep, speak, emote } from './brain.js';
 import { attachFaceToGames, startGames } from './games.js';
@@ -47,9 +49,7 @@ async function boot() {
   // Microphone (claps + parrot mode).
   if (mem.settings.mic) {
     try {
-      const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false } });
-      setMicStream(mic);
-      startMicMeter(mic);
+      setMicStream(await openMic());
     } catch (e) { console.warn('mic unavailable', e); }
   }
   // Camera (faces, markers, peekaboo, colours).

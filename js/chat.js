@@ -838,6 +838,8 @@ export async function talk({ robotFirst = false, opener = null } = {}) {
       const r = await listen(7000);
       pauseMic(false);
       if (r.error === 'network') { await speak('I need the internet to hear words. Try my buttons instead!'); break; }
+      if (r.error === 'not-allowed' || r.error === 'service-not-allowed') { await speak('My ears are turned off. A grown-up needs to let me use the microphone.'); break; }
+      if (r.error === 'audio-capture') { await speak('Hmm, my ears are stuck. Try again in a second!'); break; }
       if (!r.text) {
         misses++;
         if (pending && misses === 1) { await speak(pick(['Hello? Are you there?', 'Beep? Did you say something?']), { mood: 'curious' }); continue; }

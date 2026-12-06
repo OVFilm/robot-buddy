@@ -1,6 +1,6 @@
 // Offline support. App files are fetched fresh when online (so updates show up
 // after a refresh) and served from the cache when offline.
-const CACHE = 'robot-buddy-v2';
+const CACHE = 'robot-buddy-v3';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'markers.html',
   'js/main.js', 'js/bus.js', 'js/face.js', 'js/sound.js', 'js/voice.js', 'js/senses.js',

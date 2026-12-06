@@ -1,4 +1,5 @@
 // Talking (text-to-speech), parrot mode (record + pitch-shift playback),
+import { openMic, releaseMic, getMicStream } from './senses.js';
 // and push-to-talk speech recognition.
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
@@ -48,6 +49,7 @@ let micStream = null;
 export function setMicStream(s) { micStream = s; }
 
 export async function parrot(seconds = 3) {
+  if (!micStream || micStream.getAudioTracks().every((t) => t.readyState !== 'live')) { try { micStream = await openMic(); } catch (e) {} }
   if (!micStream || typeof MediaRecorder === 'undefined') return false;
   bus.emit('parrot', { stage: 'listening' });
   const rec = new MediaRecorder(micStream);
@@ -116,24 +118,36 @@ export function matchCommand(alternatives) {
   return { cmd: null, text: alternatives[0] || '' };
 }
 
-export function listen(timeoutMs = 6000) {
-  return new Promise((resolve) => {
-    if (!SR) { resolve({ cmd: null, text: '', error: 'unsupported' }); return; }
+export let lastListen = { text: '', error: '', at: 0 };
+export async function listen(timeoutMs = 6000) {
+  if (!SR) return { cmd: null, text: '', error: 'unsupported' };
+  // Let go of the mic so Android's recogniser can use it.
+  const hadMic = !!getMicStream();
+  releaseMic();
+  await sleep(150);
+  const result = await new Promise((resolve) => {
     const r = new SR();
-    r.lang = navigator.language || 'en-CA';
+    r.lang = 'en-CA';
     r.interimResults = false;
+    r.continuous = false;
     r.maxAlternatives = 5;
-    let settled = false;
-    const done = (v) => { if (!settled) { settled = true; bus.emit('listening', { on: false }); resolve(v); } };
+    let settled = false, gotSpeech = false;
+    const done = (v) => { if (!settled) { settled = true; clearTimeout(cap); bus.emit('listening', { on: false }); resolve(v); } };
+    r.onspeechstart = () => { gotSpeech = true; };
     r.onresult = (e) => {
       const alts = [];
       for (let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
       done({ ...matchCommand(alts), text: alts[0] || '', alts });
     };
-    r.onerror = (e) => done({ cmd: null, text: '', error: e.error });
+    r.onerror = (e) => done({ cmd: null, text: '', error: e.error === 'no-speech' ? '' : e.error });
     r.onend = () => done({ cmd: null, text: '' });
     bus.emit('listening', { on: true });
     try { r.start(); } catch (e) { done({ cmd: null, text: '', error: 'start' }); }
-    setTimeout(() => { try { r.stop(); } catch (e) {} }, timeoutMs);
+    // Give up if nobody starts talking; once he's talking, give him longer to finish.
+    const cap = setTimeout(() => { if (!gotSpeech) { try { r.stop(); } catch (e) {} } else setTimeout(() => { try { r.stop(); } catch (e) {} }, 6000); }, timeoutMs);
   });
+  lastListen = { text: result.text, error: result.error || '', at: Date.now() };
+  bus.emit('heard', lastListen);
+  if (hadMic) { try { await openMic(); } catch (e) {} }
+  return result;
 }

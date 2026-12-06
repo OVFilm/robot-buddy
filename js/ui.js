@@ -87,6 +87,14 @@ async function runButton(cmd) {
   bus.emit('talkRequest');
 }
 bus.on('listening', ({ on }) => $('listening').classList.toggle('hidden', !on));
+let heardTimer = null;
+bus.on('heard', ({ text, error }) => {
+  const el = $('heard');
+  const msg = text ? `“${text}”` : mem.settings.showHeard && error ? `(${error})` : '';
+  if (!msg) return;
+  el.textContent = msg; el.classList.remove('hidden');
+  clearTimeout(heardTimer); heardTimer = setTimeout(() => el.classList.add('hidden'), 3500);
+});
 
 // ---------- First-time setup ----------
 export function needsSetup() { return !mem.kidName; }
@@ -164,7 +172,8 @@ function openParent() {
     <h3>Test</h3>
     <div class="row">
       ${field('Expression', `<select id="pExpr">${exprOpts}</select>`)}
-      <div><button class="ghost" id="pShowExpr">Show</button><button class="ghost" id="pBeeps">Droid beeps</button></div>
+      <div><button class="ghost" id="pShowExpr">Show</button><button class="ghost" id="pBeeps">Droid beeps</button><button class="ghost" id="pEars">Test ears</button></div>
+      <div id="pEarsOut" style="font-size:14px;opacity:.85;min-height:1.2em"></div>
     </div>
     <div class="row">
       <div><button class="ghost" id="pNeckUp">Neck up</button><button class="ghost" id="pNeckDown">Neck down</button>
@@ -220,6 +229,13 @@ function openParent() {
   };
   $('pForget').onclick = () => { if (confirm('Forget every face the robot knows?')) { forgetFaces(); alert('Done'); } };
   $('pShowExpr').onclick = () => emote($('pExpr').value, 3000);
+  $('pEars').onclick = async () => {
+    const out = $('pEarsOut');
+    if (!canListen) { out.textContent = 'This browser has no speech recognition. Use Chrome on Android.'; return; }
+    out.textContent = 'Listening... say something.';
+    const r = await listen(6000);
+    out.textContent = r.text ? `Heard: “${r.text}”` : r.error ? `Error: ${r.error}${r.error === 'network' ? ' (needs internet)' : r.error === 'not-allowed' ? ' (mic permission blocked for this site)' : r.error === 'audio-capture' ? ' (mic busy or missing)' : ''}` : 'Heard nothing. Try closer to the phone.';
+  };
   $('pBeeps').onclick = () => chatter(['happy', 'excited', 'sad', 'curious', 'angry', 'scared'][Math.floor(Math.random() * 6)]);
   $('pNeckUp').onclick = () => B.lookUp();
   $('pNeckDown').onclick = () => B.lookDown();
