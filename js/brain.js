@@ -293,10 +293,15 @@ function onMarker(m) {
     act(async () => { emote('joy', 2500); SFX.tada(); await speak(TOOL_INTRO[tool]); });
     return;
   }
+  // A trash cube held right up to the face gets eaten.
+  if (m.id >= 10 && m.id <= 19 && m.size > 0.22 && !brain.busy && brain.game !== 'garbage') {
+    act(feedRoutine);
+    return;
+  }
   if (m.id >= 10 && m.id <= 19 && !brain.busy && brain.game !== 'garbage') {
     act(async () => {
       emote('hungry', 2000);
-      await speak(brain.hunger > 0.5 ? 'Trash! Yum yum! Feed me!' : 'Ooh, I see some trash!');
+      await speak(brain.hunger > 0.5 ? 'Trash! Yum yum! Bring it to my mouth!' : 'Ooh, I see some trash!');
     });
   }
 }
