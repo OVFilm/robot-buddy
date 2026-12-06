@@ -128,7 +128,7 @@ export function listen(timeoutMs = 6000) {
     r.onresult = (e) => {
       const alts = [];
       for (let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
-      done(matchCommand(alts));
+      done({ ...matchCommand(alts), text: alts[0] || '', alts });
     };
     r.onerror = (e) => done({ cmd: null, text: '', error: e.error });
     r.onend = () => done({ cmd: null, text: '' });

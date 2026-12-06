@@ -26,6 +26,15 @@ Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brai
 - **Mission cards:** show a printed/vinyl card to its face to start Garbage Patrol, Dance Party, Guard Mode or Sleepy Time.
 - **Tools:** show an attachment's sticker to its face before putting it on; it switches games to match.
 
+## Talking with it
+
+- **Hold a finger still on its face** (or tap 🎤 Talk in the panel) and talk, like a walkie-talkie. When it asks a question, it listens for the answer by itself, so a chat can go back and forth.
+- It starts conversations on its own when it sees Kaleb: asks about his day, his favourites, pets and friends, tells facts, riddles, would-you-rather and knock-knock jokes, and brings up the topics he talks about most.
+- It remembers what he tells it ("my favourite animal is a shark", "I have a dog named Max", "my birthday is May 3") and can answer "what's my favourite animal?", "what do you know about me?", "how many sleeps until Christmas?".
+- Games by voice: "let's invent something", "let's pretend", "tell me a story", "ask me a question", "what does a cow say", "what's five plus three".
+- It's all built in. No AI service. Turning his voice into words uses Android's speech recognition, which usually needs Wi-Fi.
+- To add things for it to talk about, edit `js/chat-topics.js`.
+
 ## Parent menu
 **Press and hold the top-left corner for 2 seconds.** Names, talking style (beeps only / beeps + words / mostly words), volume, voice pitch, bedtime, nap timer, max driving speed, teach faces, flip eye tracking, test expressions and motors, connect the robot body, printable markers, memory backup, reset.
 

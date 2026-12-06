@@ -14,10 +14,13 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- Petting and taps on the face ----------
 export function setupTouch(canvas) {
-  let start = null, path = 0, lastPt = null, lastPetEmit = 0;
+  let start = null, path = 0, lastPt = null, lastPetEmit = 0, holdTimer = null, held = false;
   canvas.addEventListener('pointerdown', (e) => {
     start = { t: performance.now(), x: e.clientX, y: e.clientY };
-    path = 0; lastPt = { x: e.clientX, y: e.clientY };
+    path = 0; lastPt = { x: e.clientX, y: e.clientY }; held = false;
+    // Hold a finger still on the face = walkie-talkie: the robot listens.
+    clearTimeout(holdTimer);
+    holdTimer = setTimeout(() => { if (start && path < 25) { held = true; navigator.vibrate?.(30); SFX.boop(); bus.emit('talkRequest'); } }, 650);
   });
   canvas.addEventListener('pointermove', (e) => {
     if (!start) return;
@@ -29,18 +32,22 @@ export function setupTouch(canvas) {
   const end = (e) => {
     if (!start) return;
     const dur = performance.now() - start.t;
-    if (path < 25 && dur < 400) {
+    clearTimeout(holdTimer);
+    if (!held && path < 25 && dur < 400) {
       bus.emit('tap', { x: (e.clientX / innerWidth) * 2 - 1, y: (e.clientY / innerHeight) * 2 - 1 });
     }
     start = null;
   };
   canvas.addEventListener('pointerup', end);
-  canvas.addEventListener('pointercancel', () => (start = null));
+  canvas.addEventListener('pointercancel', () => { start = null; clearTimeout(holdTimer); });
 }
 
 // ---------- Kaleb's picture panel ----------
 const BUTTONS = [
   { icon: '🎤', label: 'Talk', cmd: '__listen' },
+  { icon: '❓', label: 'Riddle', cmd: 'riddle' },
+  { icon: '📖', label: 'Story', cmd: 'story' },
+  { icon: '💡', label: 'Fact', cmd: 'fact' },
   { icon: '💃', label: 'Dance', cmd: 'dance' },
   { icon: '🦜', label: 'Copy me', cmd: 'parrot' },
   { icon: '🗑️', label: 'Feed', cmd: 'feed' },
@@ -77,15 +84,7 @@ function closePanel() { $('panel').classList.add('hidden'); clearTimeout(panelTi
 async function runButton(cmd) {
   if (cmd !== '__listen') { bus.emit('command', { cmd, from: 'button' }); return; }
   if (!canListen) { await speak('My ears can\'t understand words on this phone. Try the buttons!'); return; }
-  pauseMic(true);
-  emote('curious', 0);
-  chatter('curious', 2);
-  await sleep(300);
-  const r = await listen(6000);
-  pauseMic(false);
-  if (r.cmd) bus.emit('command', { cmd: r.cmd, from: 'voice' });
-  else if (r.error === 'network') { await speak('I need the internet to understand words. Try a button!'); }
-  else { emote('curious', 2000, 'question'); await speak(r.text ? 'Hmm? I don\'t know that one yet!' : 'I didn\'t hear anything!'); }
+  bus.emit('talkRequest');
 }
 bus.on('listening', ({ on }) => $('listening').classList.toggle('hidden', !on));
 

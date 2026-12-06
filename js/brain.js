@@ -6,6 +6,7 @@ import { say, parrot, speaking } from './voice.js';
 import { vision } from './vision.js';
 import { battery, isBedtime, pauseMic } from './senses.js';
 import * as B from './body.js';
+import { talk, shouldChat, chatActivity } from './chat.js';
 
 export const brain = {
   state: 'off',          // off | awake | asleep | night
@@ -18,6 +19,7 @@ export const brain = {
   lastInteract: performance.now(),
   lastGreet: {},
   pokes: [],
+  chatting: false,       // in a conversation with Kaleb
 };
 
 let face = null;
@@ -212,7 +214,7 @@ function onRecognized({ name }) {
     SFX.happy();
     B.happyBounce();
     await speak(pick([`Hi ${name}!`, `${name}! I missed you!`, `Hey ${name}, it's me, ${me()}!`]));
-  });
+  }).then(() => { if (name === mem.kidName && Math.random() < 0.6) setTimeout(() => { if (!brain.busy && !brain.game) talk({ robotFirst: true }); }, 1500); });
 }
 
 let lastTurn = 0, lastMirror = 0;
@@ -342,6 +344,7 @@ export async function doCommand(cmd) {
     case 'beep': return run(async () => { emote('focused', 2500); B.drive(-0.4, -0.4, 1500); SFX.beepBeep(); await sleep(1600); await speak('Beep beep beep! Backing up!'); });
     case 'happy': return run(async () => { emote('joy', 2500); SFX.happy(); B.happyBounce(); });
     case 'sneeze': return run(sneeze);
+    case 'riddle': case 'story': case 'fact': case 'wyr': case 'invent': case 'pretend': case 'chat': return chatActivity(cmd);
     case 'stop': B.stop(); brain.game = null; bus.emit('stopGame'); emote('neutral', 0); return;
     case 'come': return run(async () => { emote('happy', 2000); await speak('Coming!'); await followFace(5000); });
     default: bus.emit('gameCommand', { cmd }); // games module handles the rest
@@ -432,7 +435,7 @@ const IDLE = [
   { w: 0.5, fn: async () => { emote('joy', 0); await sleep(beep('excited')); await B.spin(1, 2200); emote('dizzy', 2000); SFX.dizzy(); } }, // chases its tail
   { w: 0.4, fn: async () => { emote('focused', 0); await B.drive(0.3, 0.3, 300); await sleep(350); emote('surprised', 0); SFX.boop(); await sleep(300); emote('grumpy', 1500); await sleep(beep('angry', 4)); await speak('Who put that there?!', { noBeeps: true }); } }, // pretends to bump into something
   { w: 0.6, fn: async () => { face.look(-1, 0); await sleep(700); face.look(1, 0); await sleep(700); emote('curious', 1500, 'question'); await sleep(beep('curious')); } }, // hears something
-  { w: 0.7, fn: async () => { if (vision.face) { emote('happy', 2500); await speak(pick([`${kid()}, wanna play?`, 'Let\'s play a game!', 'I\'m bored... play with me!'])); } } },
+  { w: 0.5, fn: async () => { if (vision.face) { emote('happy', 2500); await speak(pick([`${kid()}, wanna play?`, 'Let\'s play a game!', 'I\'m bored... play with me!'])); } } },
 ];
 function pickIdle() {
   const total = IDLE.reduce((s, i) => s + i.w, 0);
@@ -452,14 +455,16 @@ function tick() {
   brain.happy = clamp(brain.happy * 0.999 - (brain.boredom > 0.8 ? 0.001 : 0), -1, 1);
   brain.energy = battery.charging ? 1 : clamp(battery.level * 1.25, 0, 1);
 
-  if (brain.state === 'awake' && !brain.busy && !brain.game) {
+  if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting) {
     const idleFor = (now - brain.lastInteract) / 60000;
     const sleepAfter = isBedtime(s) ? 1.5 : s.sleepAfterMin;
     if (idleFor > sleepAfter && !vision.face) { goToSleep(isBedtime(s)); return; }
 
     if (now > nextIdle) {
       nextIdle = now + rand(9000, 22000);
-      act(pickIdle());
+      // When Kaleb is right there, the robot often starts a conversation instead of fidgeting.
+      if (shouldChat() && Math.random() < 0.45) talk({ robotFirst: true });
+      else act(pickIdle());
     }
     // Talk about needs now and then.
     if (now - lastNeedTalk > 120000) {
@@ -495,6 +500,7 @@ export function startBrain() {
   bus.on('marker', onMarker);
   bus.on('irButton', onIr);
   bus.on('command', ({ cmd }) => doCommand(cmd));
+  bus.on('talkRequest', async () => { if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));
   bus.on('bodyConnected', () => { if (brain.state === 'awake') act(async () => { emote('joy', 2000); SFX.tada(); await speak('I can feel my wheels!'); }); });
   bus.on('bodyDisconnected', () => { if (brain.state === 'awake') { emote('sad', 2000); } });

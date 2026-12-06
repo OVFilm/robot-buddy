@@ -1,4 +1,5 @@
 // Boot: show the sleeping face, wait for a tap, then turn on every sense.
+import * as chat from './chat.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
@@ -85,4 +86,4 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 }
 
 // Handy for testing from the browser console.
-window.robot = { face, brain, vision, body: B.body, bus, mem };
+window.robot = { face, brain, vision, body: B.body, bus, mem, chat };
