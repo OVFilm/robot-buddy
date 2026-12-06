@@ -1,0 +1,232 @@
+// On-screen interaction: petting/taps on the face, Kaleb's picture panel,
+// the first-time setup, and the hidden parent menu.
+import { bus, sleep } from './bus.js';
+import { mem, save, resetMemory, exportMemory } from './memory.js';
+import { setVolume, SFX, chatter } from './sound.js';
+import { listen, canListen, say } from './voice.js';
+import { vision, teachFace, forgetFaces } from './vision.js';
+import { battery, pauseMic } from './senses.js';
+import { brain, emote, speak } from './brain.js';
+import { EXPRESSIONS } from './face.js';
+import * as B from './body.js';
+
+const $ = (id) => document.getElementById(id);
+
+// ---------- Petting and taps on the face ----------
+export function setupTouch(canvas) {
+  let start = null, path = 0, lastPt = null, lastPetEmit = 0;
+  canvas.addEventListener('pointerdown', (e) => {
+    start = { t: performance.now(), x: e.clientX, y: e.clientY };
+    path = 0; lastPt = { x: e.clientX, y: e.clientY };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!start) return;
+    path += Math.hypot(e.clientX - lastPt.x, e.clientY - lastPt.y);
+    lastPt = { x: e.clientX, y: e.clientY };
+    const now = performance.now();
+    if (path > 80 && now - lastPetEmit > 900) { lastPetEmit = now; bus.emit('pet'); }
+  });
+  const end = (e) => {
+    if (!start) return;
+    const dur = performance.now() - start.t;
+    if (path < 25 && dur < 400) {
+      bus.emit('tap', { x: (e.clientX / innerWidth) * 2 - 1, y: (e.clientY / innerHeight) * 2 - 1 });
+    }
+    start = null;
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', () => (start = null));
+}
+
+// ---------- Kaleb's picture panel ----------
+const BUTTONS = [
+  { icon: '🎤', label: 'Talk', cmd: '__listen' },
+  { icon: '💃', label: 'Dance', cmd: 'dance' },
+  { icon: '🦜', label: 'Copy me', cmd: 'parrot' },
+  { icon: '🗑️', label: 'Feed', cmd: 'feed' },
+  { icon: '😂', label: 'Joke', cmd: 'joke' },
+  { icon: '🙈', label: 'Peekaboo', cmd: 'peekaboo' },
+  { icon: '🧊', label: 'Freeze', cmd: 'freeze' },
+  { icon: '🎨', label: 'Colours', cmd: 'colour' },
+  { icon: '🔍', label: 'Hide', cmd: 'hide' },
+  { icon: '🚛', label: 'Garbage', cmd: 'garbage' },
+  { icon: '🛠️', label: 'Use tool', cmd: 'play' },
+  { icon: '😴', label: 'Sleep', cmd: 'sleep' },
+];
+
+let panelTimer = null;
+export function setupPanel() {
+  const grid = $('panelGrid');
+  for (const b of BUTTONS) {
+    const el = document.createElement('button');
+    el.innerHTML = `${b.icon}<span>${b.label}</span>`;
+    el.addEventListener('click', (e) => { e.stopPropagation(); closePanel(); runButton(b.cmd); });
+    grid.appendChild(el);
+  }
+  $('chin').addEventListener('click', openPanel);
+  $('panel').addEventListener('click', closePanel);
+}
+function openPanel() {
+  SFX.boop();
+  $('panel').classList.remove('hidden');
+  clearTimeout(panelTimer);
+  panelTimer = setTimeout(closePanel, 12000);
+}
+function closePanel() { $('panel').classList.add('hidden'); clearTimeout(panelTimer); }
+
+async function runButton(cmd) {
+  if (cmd !== '__listen') { bus.emit('command', { cmd, from: 'button' }); return; }
+  if (!canListen) { await speak('My ears can\'t understand words on this phone. Try the buttons!'); return; }
+  pauseMic(true);
+  emote('curious', 0);
+  chatter('curious', 2);
+  await sleep(300);
+  const r = await listen(6000);
+  pauseMic(false);
+  if (r.cmd) bus.emit('command', { cmd: r.cmd, from: 'voice' });
+  else if (r.error === 'network') { await speak('I need the internet to understand words. Try a button!'); }
+  else { emote('curious', 2000, 'question'); await speak(r.text ? 'Hmm? I don\'t know that one yet!' : 'I didn\'t hear anything!'); }
+}
+bus.on('listening', ({ on }) => $('listening').classList.toggle('hidden', !on));
+
+// ---------- First-time setup ----------
+export function needsSetup() { return !mem.kidName; }
+export function showSetup() {
+  return new Promise((resolve) => {
+    $('setup').classList.remove('hidden');
+    const f = $('setupForm');
+    f.kidName.value = mem.kidName; f.robotName.value = mem.robotName; f.favColor.value = mem.favColor;
+    f.onsubmit = (e) => {
+      e.preventDefault();
+      mem.kidName = f.kidName.value.trim();
+      mem.robotName = f.robotName.value.trim();
+      mem.favColor = f.favColor.value;
+      mem.born = mem.born || new Date().toISOString();
+      save();
+      $('setup').classList.add('hidden');
+      resolve();
+    };
+  });
+}
+
+// ---------- Parent menu (press and hold the top-left corner for 2 seconds) ----------
+export function setupParentMenu() {
+  let t = null;
+  const hc = $('hotcorner');
+  hc.addEventListener('pointerdown', () => { t = setTimeout(openParent, 2000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => hc.addEventListener(ev, () => clearTimeout(t)));
+}
+
+function field(label, html) { return `<label>${label}${html}</label>`; }
+
+function openParent() {
+  const s = mem.settings;
+  const exprOpts = Object.keys(EXPRESSIONS).map((e) => `<option>${e}</option>`).join('');
+  $('parentCard').innerHTML = `
+    <h2>Parent menu</h2>
+    <div class="status" id="pStatus">…</div>
+    <div class="row">
+      <button id="pConnect">${B.body.connected ? 'Body connected ✓' : 'Connect robot body'}</button>
+      <button class="ghost" id="pClose">Close</button>
+    </div>
+
+    <h3>Names</h3>
+    <div class="row">
+      ${field('Kid\'s name', `<input id="pKid" value="${mem.kidName}">`)}
+      ${field('Robot\'s name', `<input id="pRobot" value="${mem.robotName}">`)}
+      ${field('Favourite colour', `<input id="pFav" value="${mem.favColor}">`)}
+    </div>
+
+    <h3>Voice &amp; sound</h3>
+    <div class="row">
+      ${field('Talking style', `<select id="pStyle"><option value="beeps">Beeps only (droid)</option><option value="mix">Beeps + words</option><option value="words">Mostly words</option></select>`)}
+      ${field('Volume', `<input type="range" id="pVol" min="0" max="1" step="0.05" value="${s.volume}">`)}
+      ${field('Voice pitch', `<input type="range" id="pPitch" min="0.8" max="2" step="0.05" value="${s.voicePitch}">`)}
+    </div>
+    <button class="ghost" id="pTestVoice">Test voice</button>
+
+    <h3>Sleep &amp; safety</h3>
+    <div class="row">
+      ${field('Bedtime', `<input type="time" id="pBed" value="${s.bedtime}">`)}
+      ${field('Wake time', `<input type="time" id="pWakeT" value="${s.wakeTime}">`)}
+      ${field('Nap after (minutes alone)', `<input type="number" id="pNap" min="1" max="60" value="${s.sleepAfterMin}">`)}
+      ${field('Max driving speed', `<input type="range" id="pSpeed" min="0.3" max="1" step="0.05" value="${s.maxSpeed}">`)}
+    </div>
+
+    <h3>Faces</h3>
+    <div class="row">
+      ${field('Name of person in front of the robot', `<input id="pFaceName" placeholder="${mem.kidName || 'Kaleb'}">`)}
+      <div><button id="pTeach">Teach this face</button></div>
+    </div>
+    <small>Known faces: ${mem.family.map((p) => p.name).join(', ') || 'none yet'}. Teach each person 2–3 times in different light for best results.</small><br>
+    <label><input type="checkbox" id="pFlip" ${vision.flipX ? 'checked' : ''}>Flip left/right eye tracking (turn on if it looks the wrong way)</label>
+    <button class="ghost" id="pForget">Forget all faces</button>
+
+    <h3>Test</h3>
+    <div class="row">
+      ${field('Expression', `<select id="pExpr">${exprOpts}</select>`)}
+      <div><button class="ghost" id="pShowExpr">Show</button><button class="ghost" id="pBeeps">Droid beeps</button></div>
+    </div>
+    <div class="row">
+      <div><button class="ghost" id="pNeckUp">Neck up</button><button class="ghost" id="pNeckDown">Neck down</button>
+      <button class="ghost" id="pFwd">Drive test</button><button class="ghost" id="pRelax">Relax servos</button></div>
+    </div>
+
+    <h3>Markers &amp; memory</h3>
+    <button class="ghost" id="pMarkers">Printable markers (cards, cubes, tools)</button>
+    <button class="ghost" id="pExport">Copy memory backup</button>
+    <button class="danger" id="pReset">Reset everything</button>
+  `;
+  $('pStyle').value = s.voiceStyle || 'mix';
+  $('parent').classList.remove('hidden');
+  const upd = () => {
+    $('pStatus').textContent =
+      `State: ${brain.state}${brain.game ? ' (playing ' + brain.game + ')' : ''}  Mood: ${brain.happy.toFixed(2)}  Hunger: ${brain.hunger.toFixed(2)}  Boredom: ${brain.boredom.toFixed(2)}\n` +
+      `Phone battery: ${Math.round(battery.level * 100)}%${battery.charging ? ' (charging)' : ''}   Robot battery: ${B.body.battery ?? '—'} V\n` +
+      `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}\n` +
+      `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
+      `Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
+  };
+  upd();
+  const iv = setInterval(upd, 1000);
+
+  const commit = () => {
+    mem.kidName = $('pKid').value.trim();
+    mem.robotName = $('pRobot').value.trim();
+    mem.favColor = $('pFav').value.trim().toLowerCase();
+    s.voiceStyle = $('pStyle').value;
+    s.volume = +$('pVol').value; setVolume(s.volume);
+    s.voicePitch = +$('pPitch').value;
+    s.bedtime = $('pBed').value || s.bedtime;
+    s.wakeTime = $('pWakeT').value || s.wakeTime;
+    s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
+    s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
+    vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
+    save();
+  };
+  $('parentCard').addEventListener('change', commit);
+
+  $('pClose').onclick = () => { commit(); clearInterval(iv); $('parent').classList.add('hidden'); };
+  $('pConnect').onclick = async () => {
+    try { await B.connect({ choose: true }); $('pConnect').textContent = 'Body connected ✓'; }
+    catch (e) { alert('Could not connect: ' + e.message); }
+  };
+  $('pTestVoice').onclick = () => { commit(); speak(`Hi ${mem.kidName || 'there'}! I'm ${mem.robotName || 'your robot'}!`); };
+  $('pTeach').onclick = async () => {
+    const name = $('pFaceName').value.trim() || mem.kidName;
+    if (!name) { alert('Enter a name first'); return; }
+    $('pTeach').textContent = 'Look at the robot…';
+    try { const n = await teachFace(name); $('pTeach').textContent = `Learned ${name} (${n} samples) ✓`; }
+    catch (e) { $('pTeach').textContent = 'Teach this face'; alert(e.message); }
+  };
+  $('pForget').onclick = () => { if (confirm('Forget every face the robot knows?')) { forgetFaces(); alert('Done'); } };
+  $('pShowExpr').onclick = () => emote($('pExpr').value, 3000);
+  $('pBeeps').onclick = () => chatter(['happy', 'excited', 'sad', 'curious', 'angry', 'scared'][Math.floor(Math.random() * 6)]);
+  $('pNeckUp').onclick = () => B.lookUp();
+  $('pNeckDown').onclick = () => B.lookDown();
+  $('pFwd').onclick = async () => { await B.drive(0.4, 0.4, 500); await sleep(700); await B.drive(-0.4, -0.4, 500); };
+  $('pRelax').onclick = () => B.relax();
+  $('pMarkers').onclick = () => window.open('markers.html', '_blank');
+  $('pExport').onclick = async () => { try { await navigator.clipboard.writeText(exportMemory()); alert('Copied'); } catch (e) { prompt('Copy this:', exportMemory()); } };
+  $('pReset').onclick = () => { if (confirm('Erase names, faces and settings?')) resetMemory(); };
+}

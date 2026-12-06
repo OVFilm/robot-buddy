@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Buddy markers</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 20px; color: #111; background: #fff; }
+  h1 { margin: 0 0 4px; } p.note { color: #555; max-width: 760px; }
+  h2 { margin: 28px 0 10px; border-bottom: 2px solid #eee; padding-bottom: 4px; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; }
+  .m { border: 1px dashed #bbb; padding: 10px; text-align: center; width: 190px; page-break-inside: avoid; }
+  .m svg { width: 160px; height: 160px; display: block; margin: 0 auto 6px; }
+  .m .label { font-weight: 700; } .m .id { color: #777; font-size: 12px; }
+  .m button { margin-top: 6px; font-size: 12px; }
+  @media print { button, p.note { display: none; } .m { border-color: #ddd; } }
+</style>
+</head>
+<body>
+<h1>Robot Buddy markers</h1>
+<p class="note">Print this page, or download each marker as an SVG for the vinyl cutter. Keep a white border around every marker
+(the robot needs the white edge to see the black square). Cut cube markers about 3.5 cm wide; mission cards and the dumpster/dump zone 6–8 cm.
+Matte vinyl works better than glossy (less glare).</p>
+
+<div id="out"></div>
+
+<script src="vendor/cv.js"></script>
+<script src="vendor/aruco.js"></script>
+<script>
+const groups = [
+  ['Mission cards', [[1, 'Garbage Patrol 🚛'], [2, 'Dance Party 💃'], [3, 'Guard Mode 🛡️'], [4, 'Sleepy Time 😴']]],
+  ['Trash cubes', [[10, 'Cube 1'], [11, 'Cube 2'], [12, 'Cube 3'], [13, 'Cube 4'], [14, 'Cube 5'], [15, 'Cube 6']]],
+  ['Tools (stick one on each attachment)', [[20, 'Claw'], [21, 'Forklift'], [22, 'Bulldozer blade'], [23, 'Drawing pen'], [24, 'Catapult'], [25, 'Punch arm']]],
+  ['Places', [[30, 'Dumpster'], [31, 'Dump zone'], [32, 'Catapult target']]],
+];
+const dict = new AR.Dictionary('ARUCO');
+const out = document.getElementById('out');
+for (const [title, items] of groups) {
+  const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+  const g = document.createElement('div'); g.className = 'grid'; out.appendChild(g);
+  for (const [id, label] of items) {
+    // Wrap the marker in a white quiet zone so it reads reliably.
+    const inner = dict.generateSVG(id);
+    const svg = inner.replace(/<svg([^>]*)viewBox="([^"]*)"/, (m, a, vb) => {
+      const [x, y, w, hh] = vb.split(/\s+/).map(Number);
+      return `<svg${a}viewBox="${x - w * 0.15} ${y - hh * 0.15} ${w * 1.3} ${hh * 1.3}" style="background:#fff"`;
+    });
+    const d = document.createElement('div'); d.className = 'm';
+    d.innerHTML = `${svg}<div class="label">${label}</div><div class="id">marker #${id}</div><button>Download SVG</button>`;
+    d.querySelector('button').onclick = () => {
+      const blob = new Blob([inner], { type: 'image/svg+xml' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `marker-${id}-${label.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.svg`; a.click();
+    };
+    g.appendChild(d);
+  }
+}
+</script>
+</body>
+</html>

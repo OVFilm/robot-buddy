@@ -1,3 +1,51 @@
 # Robot Buddy
 
-Kaleb's robot companion. Work in progress.
+Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brain; an ESP32 robot car is its body.
+
+## Turn on the website (one time)
+1. On GitHub, open this repo, then **Settings → Pages**.
+2. Under **Build and deployment**, set **Source: Deploy from a branch**, **Branch: `main`**, folder **`/ (root)`**, then **Save**.
+3. After a minute, the app is live at **https://ovfilm.github.io/robot-buddy/**
+
+## Put it on the Note 10
+1. Open **https://ovfilm.github.io/robot-buddy/** in **Chrome**.
+2. Chrome menu (⋮) → **Add to Home screen** → **Install**. Open it from the new icon. It runs full screen.
+3. Tap **"Tap to wake me up!"** and allow the **camera** and **microphone**.
+4. Fill in the names. The robot says hello.
+
+### Lock it for a 5-year-old
+- **Screen pinning:** Settings → Security → Other security settings → **Pin windows** (on). Open the robot, tap the Recents button, tap the app icon → **Pin this app**. Unpin by holding Back + Recents.
+- **Stay awake:** the app keeps the screen on while it's open. Also set Settings → Display → Screen timeout to the longest option as a backup.
+- **Voice:** Settings → General management → Text-to-speech → use **Speech Recognition and Synthesis from Google**, and download the English voice data so it can talk offline.
+
+## Using it
+- **Pet it:** stroke the face. **Poke it:** tap (poke too much and it gets grumpy).
+- **Button bottom-right:** opens the picture buttons (talk, dance, copy me, feed, joke, peekaboo, freeze dance, colours, hide and seek, garbage patrol, use tool, sleep).
+- **Talk button:** tap, then say a word like *dance*, *joke*, *copy me*, *peekaboo*, *sleep*. Needs Wi-Fi.
+- **It notices:** faces (and greets people it's been taught), smiles, claps, being picked up, shaken or tipped over, its eyes being covered, the room going dark, bedtime.
+- **Mission cards:** show a printed/vinyl card to its face to start Garbage Patrol, Dance Party, Guard Mode or Sleepy Time.
+- **Tools:** show an attachment's sticker to its face before putting it on; it switches games to match.
+
+## Parent menu
+**Press and hold the top-left corner for 2 seconds.** Names, talking style (beeps only / beeps + words / mostly words), volume, voice pitch, bedtime, nap timer, max driving speed, teach faces, flip eye tracking, test expressions and motors, connect the robot body, printable markers, memory backup, reset.
+
+**Teach faces:** have the person look at the robot, type their name, tap *Teach this face*. Do it 2–3 times in different lighting.
+
+## Markers
+Open **markers.html** (or Parent menu → *Printable markers*). Print it, or download the SVGs for the vinyl cutter.
+
+| Marker | Meaning |
+|---|---|
+| 1–4 | Mission cards: Garbage Patrol, Dance Party, Guard Mode, Sleepy Time |
+| 10–15 | Trash cubes |
+| 20–25 | Tools: claw, forklift, bulldozer blade, pen, catapult, punch arm |
+| 30 / 31 / 32 | Dumpster / dump zone / catapult target |
+
+## Robot body protocol (for the ESP32 firmware)
+Bluetooth LE, Nordic UART service (`6E400001-…`). Device name starts with `RobotBuddy`. One JSON object per line.
+
+Phone → robot: `{"c":"hb"}` heartbeat every 400 ms (robot stops motors if none for 1.2 s) ·
+`{"c":"drive","l":-1..1,"r":-1..1,"ms":N}` · `{"c":"stop"}` · `{"c":"servo","ch":"neck|lift|act","a":deg,"spd":deg/s}` ·
+`{"c":"relax"}` (servos limp) · `{"c":"speed","max":0..1}`
+
+Robot → phone: `{"t":"dist","cm":N}` · `{"t":"bat","v":7.4}` · `{"t":"ir","k":"up|down|left|right|ok|0-9|*|#"}` · `{"t":"edge"}` · `{"t":"hello"}`

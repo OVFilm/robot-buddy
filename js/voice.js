@@ -1,0 +1,139 @@
+// Talking (text-to-speech), parrot mode (record + pitch-shift playback),
+// and push-to-talk speech recognition.
+import { bus, sleep } from './bus.js';
+import { mem } from './memory.js';
+import { audioCtx, getMaster } from './sound.js';
+
+let voice = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices();
+  voice = vs.find((v) => /en[-_](CA|US)/i.test(v.lang) && /google/i.test(v.name))
+    || vs.find((v) => /^en/i.test(v.lang)) || vs[0] || null;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.onvoiceschanged = pickVoice;
+}
+
+export let speaking = false;
+
+export function say(text, { pitch, rate } = {}) {
+  return new Promise((resolve) => {
+    if (!('speechSynthesis' in window)) { resolve(); return; }
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    if (voice) u.voice = voice;
+    u.pitch = pitch ?? mem.settings.voicePitch;
+    u.rate = rate ?? mem.settings.voiceRate;
+    u.volume = Math.min(1, mem.settings.volume + 0.2);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      speaking = false;
+      bus.emit('talking', { on: false });
+      resolve();
+    };
+    u.onstart = () => { speaking = true; bus.emit('talking', { on: true }); };
+    u.onend = finish;
+    u.onerror = finish;
+    speechSynthesis.speak(u);
+    // Safety net in case onend never fires (happens on some Android builds).
+    setTimeout(finish, 1500 + text.length * 110);
+  });
+}
+
+// ---------- Parrot mode ----------
+let micStream = null;
+export function setMicStream(s) { micStream = s; }
+
+export async function parrot(seconds = 3) {
+  if (!micStream || typeof MediaRecorder === 'undefined') return false;
+  bus.emit('parrot', { stage: 'listening' });
+  const rec = new MediaRecorder(micStream);
+  const chunks = [];
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const stopped = new Promise((r) => (rec.onstop = r));
+  rec.start();
+  await sleep(seconds * 1000);
+  rec.stop();
+  await stopped;
+  bus.emit('parrot', { stage: 'playing' });
+  try {
+    const a = audioCtx();
+    const buf = await a.decodeAudioData(await new Blob(chunks).arrayBuffer());
+    const src = a.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 1.45; // chipmunk robot voice
+    const g = a.createGain();
+    g.gain.value = 1.6;
+    src.connect(g).connect(getMaster());
+    bus.emit('talking', { on: true });
+    src.start();
+    await new Promise((r) => (src.onended = r));
+  } catch (e) {
+    console.warn('parrot playback failed', e);
+  }
+  bus.emit('talking', { on: false });
+  bus.emit('parrot', { stage: 'done' });
+  return true;
+}
+
+// ---------- Push-to-talk commands ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const canListen = !!SR;
+
+// Command words, matched forgivingly (a 5-year-old's speech is hard to recognize).
+const COMMANDS = [
+  { cmd: 'hello', words: ['hello', 'hi', 'hey', 'good morning', 'yo'] },
+  { cmd: 'dance', words: ['dance', 'dancing', 'party', 'music'] },
+  { cmd: 'spin', words: ['spin', 'turn around', 'twirl', 'circle'] },
+  { cmd: 'sleep', words: ['sleep', 'good night', 'goodnight', 'nap', 'bed'] },
+  { cmd: 'parrot', words: ['copy', 'repeat', 'parrot', 'say what i say', 'copy me'] },
+  { cmd: 'name', words: ['your name', 'who are you', "what's your name"] },
+  { cmd: 'love', words: ['love you', 'i love', 'best friend', 'like you'] },
+  { cmd: 'feed', words: ['trash', 'garbage', 'food', 'eat', 'hungry', 'snack'] },
+  { cmd: 'joke', words: ['joke', 'funny', 'laugh'] },
+  { cmd: 'sing', words: ['sing', 'song'] },
+  { cmd: 'peekaboo', words: ['peekaboo', 'peek a boo', 'peek'] },
+  { cmd: 'colour', words: ['color', 'colour', 'what colour', 'what color'] },
+  { cmd: 'freeze', words: ['freeze', 'freeze dance'] },
+  { cmd: 'hide', words: ['hide', 'seek', 'hide and seek'] },
+  { cmd: 'come', words: ['come here', 'come', 'follow'] },
+  { cmd: 'beep', words: ['beep', 'back up', 'reverse', 'garbage truck'] },
+  { cmd: 'happy', words: ['happy', 'smile'] },
+  { cmd: 'sneeze', words: ['sneeze', 'achoo'] },
+  { cmd: 'stop', words: ['stop', 'wait', 'stay'] },
+];
+
+export function matchCommand(alternatives) {
+  for (const text of alternatives) {
+    const t = ' ' + text.toLowerCase() + ' ';
+    for (const c of COMMANDS) {
+      if (c.words.some((w) => t.includes(w))) return { cmd: c.cmd, text };
+    }
+  }
+  return { cmd: null, text: alternatives[0] || '' };
+}
+
+export function listen(timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    if (!SR) { resolve({ cmd: null, text: '', error: 'unsupported' }); return; }
+    const r = new SR();
+    r.lang = navigator.language || 'en-CA';
+    r.interimResults = false;
+    r.maxAlternatives = 5;
+    let settled = false;
+    const done = (v) => { if (!settled) { settled = true; bus.emit('listening', { on: false }); resolve(v); } };
+    r.onresult = (e) => {
+      const alts = [];
+      for (let i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
+      done(matchCommand(alts));
+    };
+    r.onerror = (e) => done({ cmd: null, text: '', error: e.error });
+    r.onend = () => done({ cmd: null, text: '' });
+    bus.emit('listening', { on: true });
+    try { r.start(); } catch (e) { done({ cmd: null, text: '', error: 'start' }); }
+    setTimeout(() => { try { r.stop(); } catch (e) {} }, timeoutMs);
+  });
+}

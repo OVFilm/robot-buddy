@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <title>Robot Buddy</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="face"></canvas>
+
+  <!-- Hidden parent-menu hot corner (press and hold 2 seconds) -->
+  <div id="hotcorner"></div>
+
+  <!-- Chin button: opens the picture-button panel -->
+  <button id="chin" aria-label="Talk to me">●</button>
+
+  <!-- Listening indicator -->
+  <div id="listening" class="hidden"><span></span><span></span><span></span></div>
+
+  <!-- Wake screen -->
+  <div id="wake" class="overlay">
+    <div class="wakebox">
+      <div class="big">Tap to wake me up!</div>
+      <div class="small" id="wakeNote"></div>
+    </div>
+  </div>
+
+  <!-- First-time setup -->
+  <div id="setup" class="overlay hidden">
+    <form class="card" id="setupForm">
+      <h2>Hello! Let's set me up.</h2>
+      <label>Who am I for?<input name="kidName" placeholder="Kaleb" required></label>
+      <label>What's my name? <small>(you can change it later)</small><input name="robotName" placeholder="Scrappy"></label>
+      <label>Their favourite colour <small>(optional)</small>
+        <select name="favColor"><option value="">—</option><option>red</option><option>orange</option><option>yellow</option><option>green</option><option>blue</option><option>purple</option><option>pink</option></select>
+      </label>
+      <button type="submit">Wake up!</button>
+    </form>
+  </div>
+
+  <!-- Picture-button panel for Kaleb -->
+  <div id="panel" class="overlay hidden">
+    <div class="grid" id="panelGrid"></div>
+  </div>
+
+  <!-- Parent menu -->
+  <div id="parent" class="overlay hidden">
+    <div class="card wide" id="parentCard"></div>
+  </div>
+
+  <script src="vendor/cv.js"></script>
+  <script src="vendor/aruco.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
