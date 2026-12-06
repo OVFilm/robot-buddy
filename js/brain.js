@@ -494,7 +494,7 @@ function tick() {
     const sleepAfter = isBedtime(s) ? 1.5 : s.sleepAfterMin;
     if (idleFor > sleepAfter && !vision.face) { goToSleep(isBedtime(s)); return; }
 
-    if (now > nextIdle) {
+    if (now > nextIdle && now > (brain.quietUntil || 0)) {
       nextIdle = now + rand(9000, 22000);
       // When Kaleb is right there, the robot often starts a conversation instead of fidgeting.
       if (shouldChat() && Math.random() < 0.45) talk({ robotFirst: true });

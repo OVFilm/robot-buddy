@@ -717,11 +717,11 @@ async function tellStory() {
   const problem = pick(['a giant pile of trash was blocking the road', 'all the toys went missing', 'a grumpy cloud was raining on everyone', 'the garbage truck got stuck in the mud', 'the sun fell asleep and it got dark']);
   const fix = pick(['used the robot claw to lift it up', 'built a super machine out of LEGO', 'told the funniest joke in the world', 'pushed really, really hard', 'beeped the magic beep']);
   const lines = [
-    `Once upon a time, ${hero} and a robot named ${me} went on an adventure to ${place}.`,
+    `Once upon a time, ${hero} and ${mem.robotName ? 'a robot named ' + me : 'his robot buddy'} went on an adventure to ${place}.`,
     `They met a friendly ${animal} who was very, very hungry.`,
     `So ${hero} shared some ${food}. The ${animal} said, yum yum yum!`,
     `But then, oh no! ${cap(problem)}!`,
-    `${hero} had a great idea. ${hero} and ${me} ${fix}.`,
+    `${hero} had a great idea. ${hero} and ${mem.robotName ? me : 'the robot'} ${fix}.`,
     `And it worked! Everybody cheered! Hooray for ${hero}!`,
     'And they all went home and had a big nap. The end! Beep boop.',
   ];
@@ -853,6 +853,7 @@ export async function talk({ robotFirst = false, opener = null } = {}) {
   } finally {
     inTalk = false;
     brain.chatting = false;
+    brain.quietUntil = performance.now() + 12000; // a little pause before it starts fidgeting again
     pauseMic(false);
   }
 }
