@@ -85,7 +85,10 @@ document.getElementById('wake').addEventListener('click', boot, { once: true });
 
 // Offline support / install as an app.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
-  navigator.serviceWorker.register('sw.js').catch((e) => console.warn('sw', e));
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => r.update()).catch((e) => console.warn('sw', e));
+  // When a new version takes over, reload once (only before he's woken it up) so it runs the new code.
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && brain.state === 'off') { reloaded = true; location.reload(); } });
 }
 
 // Handy for testing from the browser console.

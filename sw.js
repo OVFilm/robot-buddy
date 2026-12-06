@@ -1,6 +1,6 @@
 // Offline support. App files are fetched fresh when online (so updates show up
 // after a refresh) and served from the cache when offline.
-const CACHE = 'robot-buddy-v3';
+const CACHE = 'robot-buddy-v4';
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'markers.html',
   'js/main.js', 'js/bus.js', 'js/face.js', 'js/sound.js', 'js/voice.js', 'js/senses.js',
@@ -14,7 +14,7 @@ const CORE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
@@ -30,8 +30,11 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  e.respondWith(fetch(e.request).then((res) => {
-    if (res.ok && new URL(e.request.url).origin === location.origin) {
+  const sameOrigin = new URL(e.request.url).origin === location.origin;
+  // Always ask the server for the newest copy (skips the browser's 10-minute cache).
+  const fresh = sameOrigin ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request);
+  e.respondWith(fresh.then((res) => {
+    if (res.ok && sameOrigin) {
       const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy));
     }
     return res;
