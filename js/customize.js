@@ -28,6 +28,7 @@ export async function applyColour(name) {
   mem.settings.faceColour = c === 'rainbow' ? mem.settings.faceColour : c;
   mem.settings.rainbow = c === 'rainbow';
   save();
+  import('./life.js').then((L) => L.diary(`you made me ${name}`));
   face.assemble();
   hud(`Colour: ${name}`);
   SFX.tada();

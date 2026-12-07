@@ -7,6 +7,7 @@ import { battery } from './senses.js';
 import * as B from './body.js';
 import { addr, Addr, P, kidName } from './persona.js';
 import { findExplanation, EXPLAIN } from './explain.js';
+import * as Life from './life.js';
 import { meaning, nearest, addLibrary } from './meaning.js';
 addLibrary('explain', EXPLAIN, (e) => e.a.split('. ').slice(0, 2).join('. '));
 
@@ -187,6 +188,7 @@ export async function trySkill(t, raw, askFn) {
       await speak(pick(['Good question.', 'Excellent question.', 'Ah. I know this one.', 'Right.']), { noBeeps: true });
       await speak(e.a, { noBeeps: true });
       lastExplain = e;
+      Life.diary(`you asked me ${raw.toLowerCase().replace(/[?.!]/g, '')}`); Life.satisfy('curiosity', 0.2);
       if (e.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e.more, no: 'Very good. Ask me anything else, any time.' });
       return false;
     }

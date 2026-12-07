@@ -14,6 +14,7 @@ import { COLOURS, applyColour } from './customize.js';
 import { resetFirstMeeting } from './onboarding.js';
 import { deleteInvention } from './tools.js';
 import { ears } from './ears.js';
+import { levelName } from './life.js';
 import * as B from './body.js';
 
 const $ = (id) => document.getElementById(id);
@@ -211,6 +212,7 @@ function openParent() {
       `Phone battery: ${Math.round(battery.level * 100)}%${battery.charging ? ' (charging)' : ''}   Robot battery: ${B.body.battery ?? '—'} V\n` +
       `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}\n` +
       `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
+      `Friendship: ${levelName()} (${Math.round(mem.life?.bond || 0)} pts)   Needs: ${Object.entries(mem.life?.needs || {}).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ')}\n` +
       `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
   };
   upd();
@@ -274,6 +276,13 @@ function openParent() {
     if (qs.length) $('pLearned').innerHTML += `<h3 style="margin-top:14px">Questions it couldn't answer</h3><div style="opacity:.85">${qs.map((q) => `<div>“${q.q}” <span style="opacity:.6">${new Date(q.at).toLocaleDateString()}</span></div>`).join('')}</div><button class="ghost" id="pClearQs" style="margin-top:6px">Clear list</button>`;
     $('pLearned').querySelectorAll('[data-forget]').forEach((b) => (b.onclick = () => { forget(b.dataset.forget); showLearned(); }));
     const cq = document.getElementById('pClearQs'); if (cq) cq.onclick = () => { mem.unanswered = []; save(); showLearned(); };
+    const days = Object.keys(mem.diary || {}).sort().reverse().slice(0, 7);
+    if (days.length) {
+      const dbox = document.createElement('div');
+      dbox.innerHTML = `<h3 style="margin-top:14px">Diary (last ${days.length} days)</h3>` + days.map((d) => `<div style="margin:4px 0"><b>${d}</b>: <span></span></div>`).join('');
+      dbox.querySelectorAll('span').forEach((sp, i) => (sp.textContent = (mem.diary[days[i]] || []).join(' · ')));
+      $('pLearned').appendChild(dbox);
+    }
     const inv = mem.inventions || [];
     if (inv.length) {
       const box = document.createElement('div');

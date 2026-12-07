@@ -1,6 +1,7 @@
 // Games and tool activities.
 import { addr, P } from './persona.js';
 import { hud } from './hud.js';
+import * as Life from './life.js';
 import { bus, sleep, rand, pick, clamp } from './bus.js';
 import { mem, bump } from './memory.js';
 import { SFX, playMusic } from './sound.js';
@@ -27,6 +28,7 @@ let gameToken = 0;
 bus.on('stopGame', () => { stopFlag = true; gameToken++; });
 
 async function startGame(name, fn) {
+  try { Life.diary(`we played ${({ peekaboo: 'peekaboo', freeze: 'freeze dance', colour: 'the colour game', hide: 'hide and seek', guard: 'sentry mode', garbage: 'garbage patrol', bulldozer: 'bulldozer', draw: 'drawing', catapult: 'catapult', boxing: 'boxing' })[name] || name}`); Life.satisfy('play', 0.5); Life.bondUp(3); } catch (e) {}
   if (brain.game) { stopFlag = true; gameToken++; await sleep(300); }
   stopFlag = false;
   const token = ++gameToken;

@@ -8,6 +8,7 @@ import { SFX } from './sound.js';
 import { hud } from './hud.js';
 import { vision, getVideo, centerColor } from './vision.js';
 import { addr, kidName, P } from './persona.js';
+import * as Life from './life.js';
 
 const has = (t, ...p) => p.some((x) => t.includes(' ' + x + ' '));
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -115,6 +116,7 @@ async function stopwatch() {
   const secs = (performance.now() - t0) / 1000;
   document.getElementById('swSub').textContent = 'Stopped';
   mem.stats.bestTime = mem.stats.bestTime ? Math.min(mem.stats.bestTime, secs) : secs; save();
+  Life.diary(`I timed you: ${secs.toFixed(1)} seconds`);
   emote('proud', 2500);
   await speak(`${secs.toFixed(1)} seconds. ${secs < 5 ? 'Remarkably quick.' : secs < 20 ? 'Very respectable.' : 'Steady and determined.'}`, { important: true });
   await sleep(1500); closeTool();
@@ -231,6 +233,7 @@ export async function inventionAnswer(p, t, raw, askFn) {
     mem.inventions.push({ id: draft.id, name: draft.name, does: draft.does, at: draft.at });
     save();
     const n = mem.inventions.length, name = draft.name;
+    Life.diary(`you showed me your invention, the ${name}`); Life.bondUp(5);
     draft = null;
     closeTool();
     emote('proud', 3000); SFX.tada();

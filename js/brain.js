@@ -1,6 +1,7 @@
 // The personality: moods, needs, reactions, idle life, sleep and commands.
 import { addr, Addr, P, kidName } from './persona.js';
 import { hud } from './hud.js';
+import * as Life from './life.js';
 import { bus, sleep, rand, pick, clamp } from './bus.js';
 import { mem, save, bump } from './memory.js';
 import { SFX, chatter } from './sound.js';
@@ -245,11 +246,16 @@ function onRecognized({ name }) {
   const now = Date.now();
   if (now - (brain.lastGreet[name] || 0) < 3 * 60 * 1000) return;
   brain.lastGreet[name] = now;
+  const isKid = name === mem.kidName;
+  const firstToday = isKid ? Life.noteSeen() : false;
+  if (!isKid) Life.seePerson(name);
   act(async () => {
     emote('joy', 2500);
     SFX.happy();
     B.happyBounce();
-    await speak(name === mem.kidName ? pick([`Welcome back, ${addr()}.`, `Ah, ${name}. Good to see you.`, `${name}! There you are.`]) : pick([`Hello, ${name}.`, `Good to see you, ${name}.`]));
+    if (!isKid) { await speak(pick([`Hello, ${name}.`, `Good to see you, ${name}.`, `Ah, ${name}. ${kid()} is in charge around here, but you're very welcome.`])); return; }
+    if (firstToday) { await greetFirstToday(name); return; }
+    await speak(pick([`Welcome back, ${addr()}.`, `Ah, ${name}. Good to see you.`, `${name}! There you are.`]));
   }).then(() => { if (name === mem.kidName && Math.random() < 0.6) setTimeout(() => { if (!brain.busy && !brain.game) talk({ robotFirst: true }); }, 1500); });
 }
 
@@ -460,6 +466,40 @@ async function followFace(ms) {
   B.stop();
 }
 
+// ---------- Daily routines ----------
+async function greetFirstToday(name) {
+  const h = new Date().getHours();
+  const lines = [];
+  if (h < 11) {
+    lines.push(`Good morning, ${addr()}.`);
+    lines.push(`It's ${new Date().toLocaleDateString('en-CA', { weekday: 'long' })}.`);
+    if (Life.anniversary()) lines.push(`And it's been exactly ${Life.anniversary()} since we met.`);
+    await speak(lines.join(' '));
+    if (mem.settings.town) { try { const { trySkill } = await import('./skills.js'); await trySkill(' whats the weather ', 'weather', async () => false); } catch (e) {} }
+    return;
+  }
+  const usual = Life.usualHour();
+  if (usual != null && Math.abs(h - usual) <= 1) lines.push(pick([`Right on time, ${addr()}. You usually get back around ${usual > 12 ? usual - 12 : usual}.`, `Ah, ${name}. Precisely when I expected you.`]));
+  else lines.push(pick([`${name}! I've been waiting for you.`, `Welcome back, ${addr()}. I missed you.`, `There you are, ${name}. The day just improved.`]));
+  if (Life.anniversary()) lines.push(`Did you know? It's been exactly ${Life.anniversary()} since we met.`);
+  await speak(lines.join(' '));
+  setTimeout(() => { if (!brain.busy && !brain.game && !brain.chatting) talk({ robotFirst: true }); }, 1800);
+}
+async function bedtimeRoutine() {
+  emote('sleepy', 0);
+  face.setColour([255, 170, 90]); face.setDim(0.7);   // warm, dim night-light colours
+  await speak(`It's ${new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}, ${addr()}. That's bedtime, according to my records.`, { important: true });
+  const { chatActivity } = await import('./chat.js');
+  await speak('Would you like a bedtime story? Just say yes, or say goodnight.', { important: true });
+  const { listen } = await import('./voice.js');
+  const r = await listen(7000);
+  const t = ' ' + (r.text || '').toLowerCase() + ' ';
+  if (/ (yes|yeah|sure|ok|okay|please|story) /.test(t)) { await chatActivity('story'); }
+  await speak(pick([`Goodnight, ${kid()}. Sleep well. I'll keep watch.`, `Sweet dreams, ${kid()}. See you in the morning.`]), { important: true, rate: 0.9 });
+  face.setColour(mem.settings.faceColour || [47, 230, 208]);
+  goToSleep(true);
+}
+
 // ---------- Suits ----------
 async function suitUp(deviceName) {
   mem.suits = mem.suits || {};
@@ -514,6 +554,7 @@ function tick() {
   brain.boredom = clamp(brain.boredom + (vision.face ? 1 / 240 : 1 / 120), 0, 1);
   brain.happy = clamp(brain.happy * 0.999 - (brain.boredom > 0.8 ? 0.001 : 0), -1, 1);
   brain.energy = battery.charging ? 1 : clamp(battery.level * 1.25, 0, 1);
+  Life.needsTick(1, { faceHere: !!vision.face, chatting: brain.chatting, playing: !!brain.game });
 
   if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting && !brain.busyTool && !brain.onboarding) {
     const idleFor = (now - brain.lastInteract) / 60000;
@@ -522,8 +563,10 @@ function tick() {
 
     if (now > nextIdle && now > (brain.quietUntil || 0)) {
       nextIdle = now + rand(9000, 22000);
-      // When Kaleb is right there, the robot often starts a conversation instead of fidgeting.
-      if (shouldChat() && Math.random() < 0.45) talk({ robotFirst: true });
+      // What it starts on its own depends on what it wants: company, curiosity, play.
+      const n = Life.needs();
+      const want = Math.max(n.curiosity, n.company, n.play);
+      if (shouldChat() && Math.random() < 0.2 + want * 0.5) talk({ robotFirst: true });
       else act(pickIdle());
     }
     // Talk about needs now and then.
@@ -532,6 +575,11 @@ function tick() {
       else if (brain.energy < 0.2) { lastNeedTalk = now; act(async () => { emote('sleepy', 2500); SFX.yawn(); await speak('Power reserves are getting low. I\'ll need charging soon.'); }); }
     }
     if (!brain.busy && face.expr !== baseline() && !emoteTimer) face.set(baseline());
+    // Moments it saves for when he's right there: friendship milestones, bedtime.
+    if (vision.face && !brain.busy) {
+      if (brain.pendingLevel != null) { const lvl = brain.pendingLevel; brain.pendingLevel = null; act(async () => { emote('joy', 3500, 'hearts'); SFX.tada(); B.happyBounce(); await speak(Life.levelLine(lvl, kid()), { important: true }); }); }
+      else if (isBedtime(s) && mem.life.bedtimeOn !== Life.today()) { mem.life.bedtimeOn = Life.today(); save(); act(bedtimeRoutine); }
+    }
   }
 
   if (brain.state === 'asleep' || brain.state === 'night') {
@@ -573,6 +621,7 @@ export function startBrain() {
   });
   bus.on('talkRequest', async () => { if (brain.onboarding) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));
+  bus.on('levelUp', ({ level }) => { brain.pendingLevel = level; Life.diary(`we became ${Life.levelName()}`); });
   bus.on('listening', ({ on }) => face.setListening(on));
   let thinkTimer = null;
   bus.on('thinking', ({ on, ms }) => { face.setThinking(on); clearTimeout(thinkTimer); if (on && ms) thinkTimer = setTimeout(() => face.setThinking(false), ms); });

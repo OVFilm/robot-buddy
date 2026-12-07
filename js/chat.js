@@ -14,6 +14,7 @@ import { tryCustomize, colourIn, applyColour } from './customize.js';
 import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
+import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
 import { TOPICS, ANIMAL_SOUNDS, INVENT, PRETEND, MORE_JOKES, MORE_RIDDLES, MORE_WYR, CHAT_QUESTIONS, CHAT_REPLIES } from './chat-topics.js';
@@ -205,6 +206,7 @@ export async function converse(raw, opts = {}) {
   lastChatAt = Date.now();
   brain.lastInteract = performance.now();
   brain.boredom = 0;
+  if (!opts.fromMeaning && !opts.skipPending) { Life.bondUp(1); Life.satisfy('company', 0.15); if (mem.life.days[mem.life.days.length - 1] !== Life.today()) Life.noteSeen(); }
 
   // 1) Answers to something the robot asked.
   if (pending && Date.now() - pendingAt > 90000) pending = null;
@@ -243,6 +245,7 @@ export async function converse(raw, opts = {}) {
     await line(`I'm sorry you're feeling sad, ${K()}.`, 'sad');
     emote('love', 3000);
     navigator.vibrate?.([60, 80, 60]);
+    Life.addFollowup('Yesterday you were feeling a bit sad. Are you feeling better today?', 1, 'feeling');
     return ask('I\'m right here. Would you like to tell me what happened?', 'happy', { type: 'feeling', feeling: 'sad' });
   }
   if (has(t, 'scared', 'afraid', 'frightened', 'nightmare')) {
@@ -326,8 +329,10 @@ export async function converse(raw, opts = {}) {
     const x = clean(doYouLike[1]);
     if (kidMem.favFood === x || kidMem.favAnimal === x || kidMem.favToy === x) return line(`${cap(x)}? Of course. It's your favourite, so I'm rather fond of it too.`, 'happy');
     const tpc = findTopic(` ${x} `);
-    if (tpc) { noteTopic(tpc); emote('joy', 2500); await speak(TOPICS[tpc].love, { mood: 'excited' }); return ask(`Are you a ${x} fan as well?`, 'curious', { type: 'yesno', yes: 'Excellent. We\'re in agreement.', no: 'Fair enough. Everyone has their preferences.' }); }
-    return line(pick([`${cap(x)}? I'm quite fond of ${x}, actually.`, `I don't know much about ${x} yet. Do you like it?`]), 'happy');
+    if (tpc) { noteTopic(tpc); emote('joy', 2500); await speak(`${cap(x)}? ${Life.opinionLine(x)}`, { mood: 'happy' }); return ask(`Are you a ${x} fan as well?`, 'curious', { type: 'yesno', yes: 'Excellent. We\'re in agreement.', no: 'Fair enough. Everyone has their preferences.' }); }
+    const o = Life.opinion(x);
+    emote(o === 'dislike' ? 'grumpy' : o === 'love' ? 'joy' : 'happy', 2000);
+    return ask(`${cap(x)}? ${Life.opinionLine(x, o)} Do you like ${x}?`, 'curious', { type: 'yesno', yes: o === 'dislike' ? 'Fair enough. We can disagree. That\'s allowed.' : 'Excellent. We agree.', no: o === 'dislike' ? 'Ha. We agree, then.' : 'Interesting. We\'ll have to agree to disagree.' });
   }
 
   // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
@@ -350,6 +355,7 @@ export async function converse(raw, opts = {}) {
     const map = { food: 'favFood', animal: 'favAnimal', color: 'favColour', colour: 'favColour', toy: 'favToy', show: 'favShow', game: 'favGame', place: 'favPlace', song: 'favSong' };
     const slot = map[favTell[1]]; const x = clean(favTell[2]);
     remember(slot, x);
+    Life.diary(`you told me your favourite ${favTell[1]} is ${x}`);
     if (slot === 'favColour') mem.favColor = x;
     emote('joy', 2000); hud(`Saved: favourite ${favTell[1]} = ${x}`); return line(`${cap(x)}. Saved to permanent memory.`, 'happy');
   }
@@ -374,6 +380,20 @@ export async function converse(raw, opts = {}) {
     const x = clean(iHate[2]);
     if (!kidMem.dislikes.includes(x)) { kidMem.dislikes.push(x); save(); }
     emote('neutral', 2000); return line(`No ${x}. Understood. I'll keep ${x} off the schedule.`, 'neutral');
+  }
+  // Plans he mentions: remembered, and asked about afterwards.
+  const plan = Life.notePlan(t, raw);
+  if (plan) { emote('happy', 2000); Life.diary(`you told me you're going to ${plan.thing}`); return line(pick([`That sounds excellent. I'll want a full report afterwards.`, `Noted. You'll have to tell me how it goes.`, `Splendid. I'll ask you how it went.`]), 'happy'); }
+  // "What did we do today / yesterday?"
+  if (has(t, 'what did we do', 'what have we done', 'what did i do')) {
+    const which = has(t, 'yesterday') ? 'yesterday' : 'today';
+    const sum = Life.summarize(Life.diaryFor(which));
+    hud(`Diary: ${which}`);
+    return line(sum ? `${which === 'today' ? 'Today' : 'Yesterday'}, ${sum}.` : `My diary for ${which} is empty, I'm afraid. ${which === 'today' ? 'Let\'s fix that.' : ''}`, 'happy');
+  }
+  if (has(t, 'how long have we known', 'when did we meet', 'how many days')) {
+    const d = mem.metAt ? Math.max(1, Math.round((Date.now() - mem.metAt) / 86400000)) : daysOld();
+    return line(`We met ${d} day${d === 1 ? '' : 's'} ago. We've spent ${Life.daysTogether()} day${Life.daysTogether() === 1 ? '' : 's'} together since. I'd call us ${Life.levelName()}.`, 'happy');
   }
   // New people/places/things he mentions: get curious before the generic "tell me more".
   L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
@@ -661,7 +681,8 @@ async function handlePending(p, t, raw) {
       hud('Fabricating…'); SFX.hum(); await B.wiggle(); await sleep(1200);
       emote('joy', 3000); SFX.tada(); hud('Prototype complete');
       await speak(pick(INVENT.results), { noBeeps: true });
-      return ask('Every invention needs a name. What shall we call it?', 'curious', { type: 'free', reply: (x) => `The ${clean(x.trim()) || 'Mark One'}. Registered to ${K()}, chief engineer. Patent pending.` });
+      Life.satisfy('play', 0.4); Life.bondUp(4);
+      return ask('Every invention needs a name. What shall we call it?', 'curious', { type: 'free', reply: (x) => { const nm = clean(x.trim()) || 'Mark One'; Life.diary(`we invented the ${nm}`); return `The ${nm}. Registered to ${K()}, chief engineer. Patent pending.`; } });
     }
     case 'pretend': {
       const st = p.story;
@@ -687,6 +708,7 @@ async function startLearning(u, depth, opener) {
 }
 // Ask the next question about something (count = questions asked so far in this chat).
 async function askLearn(e, depth, count) {
+  if (count === 0) { Life.satisfy('curiosity', 0.3); Life.bondUp(2); Life.diary(`you told me about ${e.name}`); }
   const q = L.nextQuestion(e);
   if (!q || count >= 3) { emote('happy', 2000); hud(`Database updated: ${e.name}`); return line(pick([`Thank you. ${e.name} is now in my database.`, `File on ${e.name}: updated.`, `Thanks for the briefing on ${e.name}.`]), 'happy'); }
   emote('curious', 0);
@@ -731,6 +753,7 @@ async function fallback(t) {
 }
 
 async function tellJoke() {
+  Life.diary('I told you a joke'); Life.satisfy('play', 0.1);
   const j = fresh(JOKES, 'joke');
   emote('curious', 0);
   await speak(j[0]);
@@ -748,6 +771,7 @@ async function tellFact() {
   return false;
 }
 async function askRiddle() {
+  Life.diary('we did riddles'); Life.satisfy('play', 0.2); Life.bondUp(2);
   const r = fresh(RIDDLES, 'riddle');
   emote('curious', 0, 'question');
   await speak(`A riddle for you, ${addr()}. ${r.q}`);
@@ -829,6 +853,7 @@ async function inventGame() {
   return setPending({ type: 'invent', stage: 1, q: 'What should our new invention do?' });
 }
 async function pretendGame() {
+  Life.diary('we went on a pretend adventure'); Life.satisfy('play', 0.4); Life.bondUp(3);
   const story = pick(PRETEND);
   emote('happy', 0);
   hud('Simulation loading…');
@@ -837,6 +862,7 @@ async function pretendGame() {
 }
 
 async function tellStory() {
+  Life.diary('I told you a story'); Life.bondUp(2);
   const hero = K();
   const me = mem.robotName || 'his trusty assistant';
   const animal = kidMem.favAnimal || pick(['dinosaur', 'octopus', 'dragon', 'raccoon']);
@@ -872,16 +898,20 @@ export function shouldChat() {
 export async function startChat() {
   lastChatAt = Date.now();
   const now = Date.now();
+  // Things it promised itself to ask about come first.
+  const fu = Life.dueFollowup();
+  if (fu) { emote('curious', 0); return ask(`${K()}, ${fu.q.charAt(0).toLowerCase() + fu.q.slice(1)}`, 'curious', { type: 'free', reply: () => pick(['Thank you for telling me.', 'Good to hear.', 'I\'m glad you told me.']) }); }
   const unasked = QUESTIONS.filter((q) => !kidMem.asked[q.slot] && kidMem[q.slot] == null);
   const hour = new Date().getHours();
   const options = [];
-  if (unasked.length) options.push(['ask', 4]);
+  const nd = Life.needs();
+  if (unasked.length) options.push(['ask', 2 + nd.curiosity * 4]);
   if (kidMem.favFood || kidMem.favAnimal || kidMem.pets.length || kidMem.friends.length || kidMem.likes.length) options.push(['callback', 3]);
   const curious = L.curiousAbout();
   if (curious) options.push(['curious', 3]);
   const knownThing = L.anyKnown();
   if (knownThing) options.push(['knownThing', 1.5]);
-  options.push(['fact', 1.5], ['riddle', 1], ['wyr', 1], ['knock', 1], ['joke?', 1], ['feelings', 1], ['chatq', 2.5], ['topic', 2.5], ['invent', 0.7], ['pretend', 0.7]);
+  options.push(['fact', 1.5], ['riddle', 1 + nd.play], ['wyr', 1 + nd.play], ['knock', 1], ['joke?', 1], ['feelings', 1], ['chatq', 1.5 + nd.curiosity * 2], ['topic', 2.5], ['invent', 0.7 + nd.play], ['pretend', 0.7 + nd.play]);
   if (hour < 10 && now - (kidMem.askedMorningAt || 0) > 12 * 3600 * 1000) options.push(['morning', 4]);
   if (hour >= 15 && hour <= 19 && now - (kidMem.askedDayAt || 0) > 6 * 3600 * 1000) options.push(['day', 4]);
   const total = options.reduce((s, o) => s + o[1], 0);
