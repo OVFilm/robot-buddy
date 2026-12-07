@@ -6,7 +6,9 @@ import { hud } from './hud.js';
 import { battery } from './senses.js';
 import * as B from './body.js';
 import { addr, Addr, P, kidName } from './persona.js';
-import { findExplanation } from './explain.js';
+import { findExplanation, EXPLAIN } from './explain.js';
+import { meaning, nearest, addLibrary } from './meaning.js';
+addLibrary('explain', EXPLAIN, (e) => e.a.split('. ').slice(0, 2).join('. '));
 
 const has = (t, ...p) => p.some((x) => t.includes(' ' + x + ' '));
 const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, half: 0.5 };
@@ -187,6 +189,19 @@ export async function trySkill(t, raw, askFn) {
       lastExplain = e;
       if (e.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e.more, no: 'Very good. Ask me anything else, any time.' });
       return false;
+    }
+    // Worded differently from anything in my files? Compare meanings before giving up.
+    if (meaning.ready) {
+      const near = await nearest('explain', raw, 1);
+      if (near.length && near[0].score > 0.52) {
+        const e2 = near[0].item;
+        emote('focused', 0); hud('Accessing knowledge base…', 1600);
+        await speak(pick(['Good question.', 'Let me see. I think this is what you mean.']), { noBeeps: true });
+        await speak(e2.a, { noBeeps: true });
+        lastExplain = e2;
+        if (e2.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e2.more, no: 'Very good.' });
+        return false;
+      }
     }
     // A real why/how question it can't answer: say so honestly, and keep it for the parents.
     if (has(t, 'why', 'how come', 'how does', 'how do', 'what makes') && t.trim().split(' ').length >= 3) {

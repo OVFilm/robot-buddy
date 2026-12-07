@@ -10,7 +10,8 @@ import { brain, emote, speak, doCommand } from './brain.js';
 import * as B from './body.js';
 import * as L from './learn.js';
 import { trySkill, timerLength } from './skills.js';
-import { tryCustomize } from './customize.js';
+import { tryCustomize, colourIn, applyColour } from './customize.js';
+import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
 import { addr, Addr, P } from './persona.js';
@@ -332,6 +333,12 @@ export async function converse(raw, opts = {}) {
   // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
   const tl = await tryTool(t, raw, ask);
   if (tl !== undefined) return tl;
+  // Colour by description: "be the colour of a fire truck", "turn the colour of grass".
+  if (meaning.ready && / (colou?r of|same colou?r as|colou?red like|look like a|looks like a) /.test(t) && has(t, 'turn', 'be', 'make', 'change', 'go', 'become') && !colourIn(t)) {
+    const what = raw.replace(/.*?(colou?r of|same colou?r as|colou?red like|look like a|looks like a)\s*/i, '');
+    const c = await colourFromDescription(what);
+    if (c) { await applyColour(c); emote('happy', 2000); return line(`${cap(c)}, like ${what.replace(/^(a|an|the)\s+/i, 'a ')}. How's this?`, 'happy'); }
+  }
   const cz = await tryCustomize(t);
   if (cz !== undefined) return cz;
   const sk = await trySkill(t, raw, ask);
@@ -482,6 +489,12 @@ export async function converse(raw, opts = {}) {
   }
   const unknown = L.findUnknown(raw, t);
   if (unknown && unknown.sure) return startLearning(unknown, 0);
+
+  // 8c) Meaning matcher: no keyword fit, so compare what he meant with everything it knows how to do.
+  if (!opts.fromMeaning && meaning.ready) {
+    const u = await understand(raw);
+    if (u) { hud(`Understood: ${u.say}`, 2200); return converse(u.say, { fromMeaning: true }); }
+  }
 
   // 9) He mentioned something the robot knows about: chat about it.
   const topic = findTopic(t);

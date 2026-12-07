@@ -3,6 +3,7 @@ import * as chat from './chat.js';
 import { startHud, hud } from './hud.js';
 import { firstMeeting } from './onboarding.js';
 import { startEars } from './ears.js';
+import { startMeaning } from './meaning.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
@@ -71,6 +72,7 @@ async function boot() {
   if (B.hasBluetooth && mem.settings.btKnown) B.connect().catch(() => {});
 
   startBrain();
+  setTimeout(startMeaning, 6000);   // meaning matcher (loads in the background)
   startGames();
   if (needsSetup()) await showSetup();          // a parent types his name once
   if (!mem.met) await firstMeeting();            // the robot meets him: he names it and picks its colour
