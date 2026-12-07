@@ -956,7 +956,7 @@ export async function startChat() {
 // ---------- Listening turns ----------
 let inTalk = false;
 // Listen to Kaleb and reply. Keeps going while the robot is waiting for an answer.
-export async function talk({ robotFirst = false, opener = null } = {}) {
+export async function talk({ robotFirst = false, opener = null, firstText = null } = {}) {
   if (inTalk) return;
   if (!canListen) {
     // No speech recognition: still do the activity, and answer riddles itself after a pause.
@@ -967,7 +967,10 @@ export async function talk({ robotFirst = false, opener = null } = {}) {
   brain.chatting = true;
   if (robotFirst) pending = null;
   try {
-    let expect = opener ? await opener() : robotFirst ? await startChat() : true;
+    let expect;
+    if (firstText) expect = await converse(firstText);                  // "Hey Sparky, tell me a joke"
+    else if (firstText === '') { await speak(pick(['Yes?', `Yes, ${addr()}?`, 'At your service.', 'I\'m listening.']), { mood: 'happy' }); expect = true; }
+    else expect = opener ? await opener() : robotFirst ? await startChat() : true;
     let misses = 0;
     for (let turn = 0; turn < 8 && expect; turn++) {
       pauseMic(true);

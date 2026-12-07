@@ -560,6 +560,17 @@ export function startBrain() {
   bus.on('marker', onMarker);
   bus.on('irButton', onIr);
   bus.on('command', ({ cmd }) => doCommand(cmd));
+  // Wake word: "Hey Sparky…" (offline ears). React instantly, then handle whatever came after the name.
+  bus.on('wakeHeard', () => { if (brain.onboarding || brain.chatting || brain.busyTool) return; face.setListening(true); SFX.chirp(); emote('curious', 0); });
+  bus.on('wake', async ({ rest }) => {
+    if (brain.onboarding || brain.busyTool) return;
+    if (brain.chatting) return;               // already in a conversation; the conversation hears it
+    face.setListening(false);
+    if (brain.state !== 'awake') await wakeUp();
+    interacted(0.15);
+    emote('happy', 0); hud('Voice command');
+    talk({ firstText: rest || '' });
+  });
   bus.on('talkRequest', async () => { if (brain.onboarding) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));
   bus.on('listening', ({ on }) => face.setListening(on));

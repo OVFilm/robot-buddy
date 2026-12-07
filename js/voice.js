@@ -2,6 +2,7 @@
 import { openMic, releaseMic, getMicStream } from './senses.js';
 // and push-to-talk speech recognition.
 import { bus, sleep } from './bus.js';
+import { earsReady, listenOnce } from './ears.js';
 import { mem } from './memory.js';
 import { audioCtx, getMaster } from './sound.js';
 
@@ -92,7 +93,9 @@ export async function parrot(seconds = 3) {
 
 // ---------- Push-to-talk commands ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-export const canListen = !!SR;
+// True when either the offline ears or the phone's own speech service can hear words.
+export let canListen = !!SR;
+bus.on('earsStatus', (e) => { if (e.ready) canListen = true; });
 
 // Command words, matched forgivingly (a 5-year-old's speech is hard to recognize).
 const COMMANDS = [
@@ -129,6 +132,16 @@ export function matchCommand(alternatives) {
 
 export let lastListen = { text: '', error: '', at: 0 };
 export async function listen(timeoutMs = 6000) {
+  // Offline ears first: nothing leaves the phone, and no need to free the microphone.
+  if (earsReady() && mem.settings.offlineEars !== false) {
+    bus.emit('listening', { on: true });
+    const r = await listenOnce(timeoutMs);
+    bus.emit('listening', { on: false });
+    const res = { ...matchCommand(r.text ? [r.text] : []), text: r.text || '', alts: r.text ? [r.text] : [], error: r.text ? '' : r.error === 'not-ready' ? 'not-ready' : '' };
+    lastListen = { text: res.text, error: '', at: Date.now() };
+    bus.emit('heard', lastListen);
+    return res;
+  }
   if (!SR) return { cmd: null, text: '', error: 'unsupported' };
   // Let go of the mic so Android's recogniser can use it.
   const hadMic = !!getMicStream();

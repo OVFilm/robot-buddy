@@ -2,6 +2,7 @@
 import * as chat from './chat.js';
 import { startHud, hud } from './hud.js';
 import { firstMeeting } from './onboarding.js';
+import { startEars } from './ears.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
@@ -59,6 +60,7 @@ async function boot() {
   if (mem.settings.mic) {
     try {
       setMicStream(await openMic());
+      startEars();   // offline speech + wake word (loads in the background)
     } catch (e) { console.warn('mic unavailable', e); }
   }
   // Camera (faces, markers, peekaboo, colours).
@@ -78,6 +80,23 @@ async function boot() {
 }
 
 document.getElementById('wake').addEventListener('click', boot, { once: true });
+
+// Make sure every model is stored on the phone for offline use: quietly fetch any that aren't cached yet.
+const OFFLINE_FILES = [
+  'models/vosk-model-small-en-us-0.15.tar.gz', 'vendor/vosk/vosk.js',
+  'models/minilm/model.onnx', 'models/minilm/vocab.txt', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'vendor/ort/ort-wasm-simd-threaded.wasm',
+  'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/wasm/vision_wasm_internal.js', 'vendor/mediapipe/wasm/vision_wasm_internal.wasm',
+  'vendor/mediapipe/audio_bundle.mjs', 'vendor/mediapipe/wasm/audio_wasm_internal.js', 'vendor/mediapipe/wasm/audio_wasm_internal.wasm',
+  'models/efficientdet_lite0.tflite', 'models/hand_landmarker.task', 'models/pose_landmarker_lite.task',
+  'vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js', 'vendor/tesseract/tesseract-core-simd-lstm.wasm.js', 'models/tesseract/eng.traineddata.gz',
+];
+async function warmOfflineCache() {
+  if (!('caches' in window) || !navigator.onLine) return;
+  for (const f of OFFLINE_FILES) {
+    try { if (!(await caches.match(f, { ignoreSearch: true }))) { await fetch(f); await new Promise((r) => setTimeout(r, 1500)); } } catch (e) { /* try again next time */ }
+  }
+}
+setTimeout(warmOfflineCache, 45000);
 
 // Offline support / install as an app.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

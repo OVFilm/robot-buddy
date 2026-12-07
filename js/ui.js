@@ -13,6 +13,7 @@ import { allKnown, forget, recall } from './learn.js';
 import { COLOURS, applyColour } from './customize.js';
 import { resetFirstMeeting } from './onboarding.js';
 import { deleteInvention } from './tools.js';
+import { ears } from './ears.js';
 import * as B from './body.js';
 
 const $ = (id) => document.getElementById(id);
@@ -180,6 +181,8 @@ function openParent() {
     </div>
     <small>Known faces: ${mem.family.map((p) => p.name).join(', ') || 'none yet'}. Teach each person 2–3 times in different light for best results.</small><br>
     <label><input type="checkbox" id="pFlip" ${vision.flipX ? 'checked' : ''}>Flip left/right eye tracking (turn on if it looks the wrong way)</label>
+    <label><input type="checkbox" id="pWake" ${s.wakeWord !== false ? 'checked' : ''}>Listen for its name ("Hey ${mem.robotName || 'robot'}"), offline on the phone</label>
+    <label><input type="checkbox" id="pOffEars" ${s.offlineEars !== false ? 'checked' : ''}>Use offline speech recognition (off = use the phone's online speech service)</label>
     <button class="ghost" id="pForget">Forget all faces</button>
 
     <h3>Test</h3>
@@ -208,7 +211,7 @@ function openParent() {
       `Phone battery: ${Math.round(battery.level * 100)}%${battery.charging ? ' (charging)' : ''}   Robot battery: ${B.body.battery ?? '—'} V\n` +
       `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}\n` +
       `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
-      `Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
+      `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
   };
   upd();
   const iv = setInterval(upd, 1000);
@@ -228,6 +231,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
+    s.wakeWord = $('pWake').checked; s.offlineEars = $('pOffEars').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);
