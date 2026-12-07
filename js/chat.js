@@ -11,6 +11,7 @@ import * as B from './body.js';
 import * as L from './learn.js';
 import { trySkill, timerLength } from './skills.js';
 import { tryCustomize } from './customize.js';
+import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
@@ -192,13 +193,13 @@ async function line(text, mood) {
 // Robot asks something, then waits for the answer (p = what to do with it).
 async function ask(text, mood, p) {
   await speak(text, mood ? { mood } : {});
-  if (p) setPending(p);
+  if (p) setPending({ q: text, ...p });
   return true;
 }
 
 // ---------- Main reply logic ----------
 // Returns true if the robot asked something and is waiting for an answer.
-export async function converse(raw) {
+export async function converse(raw, opts = {}) {
   const t = norm(raw);
   lastChatAt = Date.now();
   brain.lastInteract = performance.now();
@@ -207,7 +208,24 @@ export async function converse(raw) {
   // 1) Answers to something the robot asked.
   if (pending && Date.now() - pendingAt > 90000) pending = null;
   if (pending) {
-    const p = pending; pending = null;
+    const p = pending;
+    // Listen first: is this really the answer, or something else?
+    const meta = metaIntent(t);
+    if (meta === 'repeat' && p.q) { await speak(p.q, { mood: 'curious' }); return true; }
+    if (meta === 'help' && p.q) { await speak('Take your time. Any answer is fine. ' + p.q, { mood: 'happy' }); return true; }
+    if (meta === 'skip') { pending = null; emote('happy', 1500); return line(pick(['No problem. We can come back to that.', 'That\'s alright. Another time.', 'Fair enough. Moving on.']), 'happy'); }
+    if (meta === 'stop') { pending = null; return line('Of course.', 'neutral'); }
+    const req = requestIntent(t);
+    // In free-form games, only clear requests interrupt (changing the robot, tools, skills).
+    const freeForm = p.type === 'invent' || p.type === 'pretend' || p.type === 'kidKnock' || p.type === 'free';
+    if (req && (!freeForm || /^(customize|tool|skill)/.test(req))) {
+      // Do what he asked, then come back to the question if it's still open.
+      pending = null;
+      const r = await converse(raw, { skipPending: true });
+      if (r === false && p.q && !req.startsWith('feeling')) { setPending(p); await speak(pick(['Now, back to my question.', 'Where was I? Ah yes.', 'Now then.']) + ' ' + p.q, { mood: 'curious' }); return true; }
+      return r;
+    }
+    pending = null;
     const r = await handlePending(p, t, raw);
     if (r !== undefined) return r;
   }
@@ -720,13 +738,13 @@ async function askRiddle() {
   const r = fresh(RIDDLES, 'riddle');
   emote('curious', 0, 'question');
   await speak(`A riddle for you, ${addr()}. ${r.q}`);
-  return setPending({ type: 'riddle', riddle: r });
+  return setPending({ type: 'riddle', riddle: r, q: r.q });
 }
 async function wouldYouRather() {
   const pair = fresh(WYR, 'wyr');
   emote('curious', 0, 'question');
   await speak(`Hypothetical question. Would you rather ${pair[0]}, or ${pair[1]}?`);
-  return setPending({ type: 'wyr', pair });
+  return setPending({ type: 'wyr', pair, q: `Would you rather ${pair[0]}, or ${pair[1]}?` });
 }
 async function robotKnockKnock() {
   const joke = pick(KNOCK);
@@ -739,7 +757,7 @@ async function offerGame() {
   const names = { peekaboo: 'peekaboo', freeze: 'freeze dance', hide: 'hide and seek', colour: 'colour analysis' };
   emote('happy', 0);
   await speak(`Options available: ${names[suggest]}, a riddle, would you rather, a story, or an invention in the lab. What would you like?`, { mood: 'happy' });
-  return setPending({ type: 'game?', suggest });
+  return setPending({ type: 'game?', suggest, q: 'What would you like to do?' });
 }
 
 async function aboutKid() {
@@ -795,7 +813,7 @@ async function inventGame() {
   emote('focused', 0);
   hud('Engineering lab: online');
   await speak(`Welcome to the lab, ${addr()}. What should our new invention do?`, { mood: 'happy' });
-  return setPending({ type: 'invent', stage: 1 });
+  return setPending({ type: 'invent', stage: 1, q: 'What should our new invention do?' });
 }
 async function pretendGame() {
   const story = pick(PRETEND);

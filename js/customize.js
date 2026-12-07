@@ -42,7 +42,22 @@ export function titleFrom(t) {
   const words = t.trim().split(' ');
   const found = TITLES.find((x) => has(t, x));
   if (found) return found;
-  if (mem.kidName && has(t, mem.kidName.toLowerCase(), 'my name', 'just my name', 'name')) return 'name';
+  const kid = (mem.kidName || '').toLowerCase();
+  const rest = words.filter((w) => !['just', 'my', 'name', 'call', 'me', 'you', 'can', 'please', kid].includes(w));
+  if ((kid && has(t, kid)) || has(t, 'my name', 'just my name')) return rest.length === 0 ? 'name' : null;
+  return null;
+}
+
+// Does this sound like a request to change the robot? (No side effects.)
+export function detectCustomize(t) {
+  const col = colourIn(t);
+  if (col && !has(t, 'my favourite', 'my favorite', 'favourite', 'favorite', 'what colour', 'what color', 'is it', 'i see', 'i like', 'i have')
+      && (has(t, 'turn', 'change', 'make', 'be', 'go', 'switch', 'become') || has(t, 'your colour', 'your color', 'your eyes'))) return 'colour';
+  if (has(t, 'normal colour', 'normal color', 'regular colour', 'regular color', 'colour back', 'color back')) return 'colour';
+  if (has(t, 'what colour are you', 'what color are you')) return 'colourQ';
+  if (has(t, 'eyes', 'eye') && has(t, 'bigger', 'larger', 'smaller', 'tinier', 'normal', 'big', 'small')) return 'eyes';
+  if (/ (your name is|your new name is|ill call you|i will call you|i want to call you|change your name to|i name you|youre called|you are called) .+ $/.test(t)) return 'rename';
+  if (/ call me .+ $/.test(t)) return 'title';
   return null;
 }
 

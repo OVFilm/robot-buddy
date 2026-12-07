@@ -80,6 +80,17 @@ function logQuestion(raw) {
 
 let lastExplain = null;
 
+// Does this sound like a skill request? (No side effects.)
+export function detectSkill(t) {
+  if (has(t, 'timer', 'remind me', 'reminder', 'countdown', 'count down')) return 'timer';
+  if (has(t, 'weather', 'temperature', 'what should i wear', 'do i need a coat', 'do i need a jacket')) return 'weather';
+  if (has(t, 'status report', 'diagnostics', 'system check', 'run a diagnostic')) return 'status';
+  if (/ (how do you spell|how do i spell|spell) /.test(t)) return 'spell';
+  if (has(t, 'self destruct', 'destruct', 'party protocol', 'house party', 'party mode', 'sentry mode', 'guard mode', 'security mode', 'cleanup protocol', 'clean up protocol', 'garbage protocol', 'scan the room', 'standby', 'sleep mode', 'power down', 'shut down')) return 'protocol';
+  if (isQuestion(t) && findExplanation(t)) return 'explain';
+  return null;
+}
+
 // Returns undefined if not a skill request; otherwise the chat "expects a reply" boolean.
 export async function trySkill(t, raw, askFn) {
   // --- Tell me more (about the last explanation)

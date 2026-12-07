@@ -262,6 +262,17 @@ async function showInventions(t) {
 async function say(text) { await speak(text, { important: true }); return false; }
 
 // ---------- Voice entry point ----------
+// Does this sound like a request for a tool? (No side effects.)
+export function detectTool(t) {
+  if (has(t, 'lights on', 'light on', 'flashlight', 'torch', 'turn on the light', 'turn on a light', 'its dark', 'too dark', 'i cant see')) return 'light';
+  if (has(t, 'spirit level', 'is it straight', 'is this straight')) return 'level';
+  if (has(t, 'stopwatch', 'stop watch', 'time me', 'how fast can i')) return 'stopwatch';
+  if (has(t, 'sound meter', 'how loud', 'loudest', 'decibel', 'volume meter')) return 'sound';
+  if (has(t, 'scavenger hunt', 'scavenger', 'treasure hunt', 'colour hunt', 'color hunt')) return 'hunt';
+  if (has(t, 'my inventions', 'invention archive', 'remember my invention', 'take a picture', 'take a photo', 'new invention')) return 'inventions';
+  if (has(t, 'toolkit', 'what tools')) return 'toolkit';
+  return null;
+}
 export async function tryTool(t, raw, askFn) {
   if (toolOpen() && has(t, 'close', 'done', 'stop', 'exit', 'lights off', 'turn off')) { closeTool(); return false; }
   if (has(t, 'lights on', 'light on', 'flashlight', 'torch', 'turn on the light', 'turn on a light', 'its dark', 'too dark', 'i cant see')) return lightOn();

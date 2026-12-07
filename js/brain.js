@@ -308,7 +308,7 @@ function onLight() {
 
 let lastBatteryTalk = 0;
 function onBattery(b) {
-  if (brain.state !== 'awake') return;
+  if (brain.state !== 'awake' || brain.onboarding) return;
   const now = Date.now();
   if (b.charging && now - lastBatteryTalk > 60000) {
     lastBatteryTalk = now; emote('happy', 2000); speak(pick(['Charging. Thank you.', 'Power connected. Lovely.']));
