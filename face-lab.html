@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Robot Buddy · Face Lab</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: ui-monospace, 'Roboto Mono', Menlo, monospace; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #cap { position: fixed; left: 14px; top: 12px; color: #7ff3e4; font-size: 13px; letter-spacing: .05em; text-shadow: 0 0 6px rgba(47,230,208,.6); pointer-events: none; opacity: .9; }
+  #cap div { margin-bottom: 3px; transition: opacity .6s; }
+  #say { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); max-width: 80vw; color: #cffff8; font: 500 15px system-ui, sans-serif; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; text-shadow: 0 0 8px rgba(0,0,0,.9); }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); display: flex; gap: 6px; overflow-x: auto; background: linear-gradient(transparent, rgba(0,0,0,.85) 35%); scrollbar-width: none; transition: transform .3s; }
+  #bar::-webkit-scrollbar { display: none; }
+  #bar.hide { transform: translateY(110%); }
+  .chip { flex: 0 0 auto; border: 1px solid rgba(47,230,208,.35); color: #a9fff4; background: rgba(47,230,208,.07); border-radius: 999px; padding: 7px 12px; font: 600 12px system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+  .chip.on { background: rgba(47,230,208,.28); color: #fff; border-color: rgba(127,243,228,.9); }
+  .sep { flex: 0 0 1px; background: rgba(47,230,208,.25); margin: 4px 2px; }
+  #toggle { position: fixed; right: 12px; top: 10px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(47,230,208,.35); background: rgba(0,0,0,.4); color: #7ff3e4; font: 700 16px system-ui; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap"></div>
+<div id="say"></div>
+<button id="toggle" title="Show/hide controls">☰</button>
+<div id="bar"></div>
+<script>
+'use strict';
+// ============================================================
+//  Particle "hive" face. Pixels drift as a swarm and assemble into
+//  the eyes; expressions are target shapes the pixels flow between.
+// ============================================================
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+let W = 0, H = 0, U = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; U = Math.min(W, H * 1.6) * 0.62 + Math.min(W, H) * 0.38;
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+}
+addEventListener('resize', resize); resize();
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+// ---------- Expressions (per-eye shape parameters) ----------
+// w,h: size; lidT/lidB: eyelids (0 open .. 0.5 closed); tilt: top-lid slant (+ angry, - sad);
+// happy: crescent amount; shape: 'eye' | 'heart' | 'spiral' | 'line'; y: vertical offset;
+// brow: null or {y, tilt}; tint: [r,g,b]; glow: brightness; scaleL/R: per-eye size; faceTilt: head tilt (rad)
+const TEAL = [47, 230, 208];
+const EXPR = {
+  neutral:   { w: 1, h: 1, lidT: 0.06, lidB: 0.04, tilt: 0, happy: 0, shape: 'eye', y: 0, brow: null, tint: TEAL, glow: 1 },
+  happy:     { w: 1.05, h: 1, lidT: 0.02, lidB: 0, tilt: 0, happy: 0.85, shape: 'eye', y: -0.01, brow: null, tint: [90, 255, 225], glow: 1.15 },
+  joy:       { w: 1.12, h: 1.05, lidT: 0, lidB: 0, tilt: 0, happy: 1, shape: 'eye', y: -0.03, brow: { y: -0.05, tilt: -0.25 }, tint: [120, 255, 230], glow: 1.3 },
+  curious:   { w: 1, h: 1.05, lidT: 0.04, lidB: 0.03, tilt: 0, happy: 0, shape: 'eye', y: 0, scaleL: 0.86, scaleR: 1.12, brow: { y: -0.02, tilt: 0.0, onlyR: true }, faceTilt: 0.09, tint: TEAL, glow: 1.05 },
+  surprised: { w: 1.08, h: 1.2, lidT: 0, lidB: 0, tilt: 0, happy: 0, shape: 'eye', y: -0.02, brow: { y: -0.09, tilt: 0 }, tint: [150, 255, 240], glow: 1.35 },
+  sad:       { w: 0.95, h: 0.85, lidT: 0.22, lidB: 0.02, tilt: -0.6, happy: 0, shape: 'eye', y: 0.03, brow: { y: 0.0, tilt: -0.55 }, tint: [90, 170, 255], glow: 0.75 },
+  focused:   { w: 1.05, h: 0.75, lidT: 0.24, lidB: 0.12, tilt: 0.5, happy: 0, shape: 'eye', y: 0, brow: { y: 0.04, tilt: 0.45 }, tint: [80, 240, 220], glow: 1.05 },
+  angry:     { w: 1, h: 0.85, lidT: 0.3, lidB: 0.05, tilt: 0.9, happy: 0, shape: 'eye', y: 0.01, brow: { y: 0.06, tilt: 0.8 }, tint: [255, 170, 70], glow: 1.1 },
+  sleepy:    { w: 1.05, h: 0.9, lidT: 0.36, lidB: 0.06, tilt: -0.15, happy: 0, shape: 'eye', y: 0.04, brow: null, tint: [60, 190, 180], glow: 0.6 },
+  asleep:    { w: 1.05, h: 0.9, lidT: 0.5, lidB: 0.5, tilt: 0, happy: 0, shape: 'eye', y: 0.08, brow: null, tint: [40, 150, 150], glow: 0.35 },
+  love:      { w: 1.05, h: 1.05, lidT: 0, lidB: 0, tilt: 0, happy: 0, shape: 'heart', y: -0.01, brow: null, tint: [255, 105, 170], glow: 1.3 },
+  dizzy:     { w: 1, h: 1, lidT: 0, lidB: 0, tilt: 0, happy: 0, shape: 'spiral', y: 0, brow: null, tint: [170, 140, 255], glow: 1.1 },
+  thinking:  { w: 1, h: 0.95, lidT: 0.12, lidB: 0.04, tilt: 0.15, happy: 0, shape: 'eye', y: -0.01, scaleL: 0.95, scaleR: 1.04, brow: { y: -0.03, tilt: 0.1, onlyR: true }, tint: [110, 220, 255], glow: 1.05 },
+  wink:      { w: 1.05, h: 1, lidT: 0.02, lidB: 0, tilt: 0, happy: 0.85, shape: 'eye', y: -0.01, winkL: true, brow: null, tint: [90, 255, 225], glow: 1.15 },
+};
+
+// ---------- Particles ----------
+// Roles: eyeL/eyeR (fill the eyes), browL/browR, wave (voice waveform), ring (listening/thinking), amb (the hive)
+const P = [];
+function eyeGrid() {
+  // A slightly jittered pixel grid inside a rounded square (superellipse). Each particle keeps its
+  // own (u,v) spot for life, so every expression is just a different mapping of the same pixels.
+  const pts = [], n = 25;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const u = (i + 0.5) / n * 2 - 1, v = (j + 0.5) / n * 2 - 1;
+    if (Math.pow(Math.abs(u), 4) + Math.pow(Math.abs(v), 4) <= 1) pts.push([u, v]);
+  }
+  return pts;
+}
+function makeParticle(role, extra = {}) {
+  const a = rand(0, Math.PI * 2), r = rand(0.1, 0.6) * U;
+  P.push(Object.assign({
+    role, x: W / 2 + Math.cos(a) * r, y: H * 0.45 + Math.sin(a) * r * 0.7, vx: 0, vy: 0,
+    th: Math.random(),               // threshold for staggered assembly
+    ph: Math.random() * 1000,        // personal phase for wobble/twinkle
+    sz: rand(0.85, 1.2), c: [...TEAL], free: false,
+    orbit: rand(0.3, 0.55), spin: rand(0.6, 1.4) * (Math.random() < 0.5 ? -1 : 1),
+  }, extra));
+}
+for (const [u, v] of eyeGrid()) { makeParticle('eyeL', { u, v }); makeParticle('eyeR', { u, v }); }
+for (let i = 0; i < 46; i++) { makeParticle('browL', { s: (i % 23) / 22 * 2 - 1, row: i < 23 ? 0 : 1 }); makeParticle('browR', { s: (i % 23) / 22 * 2 - 1, row: i < 23 ? 0 : 1 }); }
+for (let i = 0; i < 150; i++) makeParticle('wave', { s: i / 149 * 2 - 1 });
+for (let i = 0; i < 220; i++) makeParticle('ring', { k: i / 220 });
+for (let i = 0; i < 360; i++) makeParticle('amb', { orbit: rand(0.36, 0.62), spin: rand(0.6, 1.4) * (Math.random() < 0.5 ? -1 : 1) });
+
+// ---------- Face state ----------
+const S = {
+  expr: 'neutral', E: EXPR.neutral,
+  formed: 1, formedTarget: 1,        // 0 = all pixels in the swarm, 1 = face assembled
+  gx: 0, gy: 0, tgx: 0, tgy: 0,      // gaze (smoothed / target), -1..1
+  blink: 0, blinkT: 0,
+  speaking: false, amp: 0, ampT: 0,
+  listening: false, thinking: false, level: 0,
+  tilt: 0, breathe: 0,
+  tint: [...TEAL], glow: 1,
+  pointer: null, pointerDown: false, lastPointerMove: -1e9,
+  follow: true, life: true, auto: false,
+  sleeping: false,
+};
+let T = 0;
+
+function setExpr(name, ms) {
+  S.expr = name; S.E = EXPR[name] || EXPR.neutral;
+  clearTimeout(setExpr.t);
+  if (ms) setExpr.t = setTimeout(() => setExpr(S.sleeping ? 'asleep' : 'neutral'), ms);
+  updateChips();
+}
+
+// ---------- Shape mapping ----------
+function eyeTarget(p, side, out) {
+  const E = S.E;
+  const scale = (side < 0 ? (E.scaleL || 1) : (E.scaleR || 1)) * (1 + S.breathe * 0.012) * (1 + side * S.gx * 0.07);
+  const hw = U * 0.105 * E.w * scale, hh = U * 0.135 * E.h * scale;
+  const cx = W / 2 + side * U * 0.19 + S.gx * U * 0.07, cy = H * 0.43 + E.y * U + S.gy * U * 0.05;
+  let { u, v } = p, x, y;
+  if (E.shape === 'heart') {
+    const r = Math.min(1, Math.hypot(u, v) / 1.08), t = Math.atan2(u, -v);
+    const hx = 16 * Math.pow(Math.sin(t), 3), hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+    const beat = 1 + Math.max(0, Math.sin(T * 7)) * 0.06;
+    x = cx + r * hx / 16 * hw * 1.15 * beat; y = cy + r * hy / 16 * hh * 0.95 * beat;
+  } else if (E.shape === 'spiral') {
+    const r = Math.min(1, Math.hypot(u, v) / 1.1), a = Math.atan2(v, u) * 0 + r * 9 + T * 4 * side + (p.th * 0.6);
+    x = cx + Math.cos(a) * r * hw; y = cy + Math.sin(a) * r * hh * 0.9;
+  } else {
+    // Open band for this column, from the rounded outline, the eyelids and the "happy" crescent.
+    const e = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(u), 4)), 0.25);
+    let top = cy - hh * e, bot = cy + hh * e;
+    const inward = side < 0 ? u : -u;            // +1 toward the nose
+    let lidT = E.lidT, lidB = E.lidB;
+    const wink = E.winkL && side < 0;
+    const b = wink ? 1 : S.blink;
+    lidT = lerp(lidT, 0.5, b); lidB = lerp(lidB, 0.5, b);
+    const lidTopY = cy - hh + 2 * hh * lidT + E.tilt * hh * 0.45 * inward * (1 - b);
+    const lidBotY = cy + hh - 2 * hh * lidB;
+    top = Math.max(top, lidTopY); bot = Math.min(bot, lidBotY);
+    if (E.happy > 0 && b < 0.9) {
+      const arcTop = cy - hh * 0.3 + hh * 0.55 * u * u;
+      const th = hh * (0.42 - 0.15 * u * u);
+      top = lerp(top, arcTop, E.happy); bot = lerp(bot, arcTop + th, E.happy);
+    }
+    const minT = U * 0.009;
+    if (bot < top + minT) { const m = (top + bot) / 2; top = m - minT / 2; bot = m + minT / 2; }
+    x = cx + u * hw; y = lerp(top, bot, (v + 1) / 2);
+  }
+  rotate(x, y, out);
+}
+function browTarget(p, side, out) {
+  const E = S.E, br = E.brow;
+  if (!br || (br.onlyR && side < 0)) return false;
+  const scale = side < 0 ? (E.scaleL || 1) : (E.scaleR || 1);
+  const hw = U * 0.105 * E.w * scale, hh = U * 0.135 * E.h * scale;
+  const cx = W / 2 + side * U * 0.19 + S.gx * U * 0.07, cy = H * 0.43 + E.y * U + S.gy * U * 0.05;
+  const inward = side < 0 ? p.s : -p.s;
+  const x = cx + p.s * hw * 0.85;
+  const y = cy - hh * 1.32 + br.y * U + br.tilt * hh * 0.32 * inward + p.row * U * 0.008 + (S.speaking ? -S.amp * U * 0.006 : 0);
+  rotate(x, y, out); return true;
+}
+function waveTarget(p, out) {
+  if (!S.speaking && S.amp < 0.03) return false;
+  const s = p.s, env = 1 - s * s;
+  const a = S.amp * U * 0.05 * env;
+  const y = H * 0.43 + U * 0.25 + Math.sin(s * 11 + T * 17) * a * 0.7 + Math.sin(s * 23 - T * 29) * a * 0.35 + Math.sin(s * 5 + T * 6) * a * 0.25;
+  rotate(W / 2 + s * U * 0.2, y, out); return true;
+}
+function ringTarget(p, out) {
+  if (!S.listening && !S.thinking) return false;
+  const R = U * (0.44 + S.level * 0.035 + Math.sin(T * 2) * 0.004);
+  let a;
+  if (S.thinking) a = T * 4.2 + p.k * Math.PI * 0.9;          // a fast arc
+  else a = p.k * Math.PI * 2 + T * 0.6;                        // a full slow ring
+  const wob = S.listening ? Math.sin(p.k * 40 + T * 8) * S.level * U * 0.012 : 0;
+  out.x = W / 2 + Math.cos(a) * (R + wob); out.y = H * 0.45 + Math.sin(a) * (R + wob) * 0.82; return true;
+}
+function rotate(x, y, out) {
+  const cx = W / 2, cy = H * 0.45, c = Math.cos(S.tilt), s = Math.sin(S.tilt);
+  out.x = cx + (x - cx) * c - (y - cy) * s; out.y = cy + (x - cx) * s + (y - cy) * c;
+}
+
+// ---------- The hive ----------
+function swarm(p, dt) {
+  const cx = W / 2, cy = H * 0.45;
+  const dx = p.x - cx, dy = (p.y - cy) / 0.75, d = Math.hypot(dx, dy) || 1;
+  const want = U * (S.sleeping ? p.orbit * 0.75 : p.orbit) * (p.role === 'amb' ? 1 : 0.85);
+  // Pull toward an orbit band around the face, swirl around it, plus a soft noise field.
+  const pull = (want - d) * 0.0009;
+  p.vx += (dx / d) * pull * 60 * dt * 60; p.vy += (dy / d) * pull * 60 * dt * 60 * 0.75;
+  const sw = 0.018 * (p.spin || 1) * (S.sleeping ? 0.3 : 1);
+  p.vx += (-dy / d) * sw * 60 * dt; p.vy += (dx / d) * sw * 60 * dt * 0.75;
+  const n = Math.sin(p.x * 0.011 + T * 0.7 + p.ph) + Math.cos(p.y * 0.013 - T * 0.5);
+  p.vx += Math.cos(n * 2.2) * 0.04; p.vy += Math.sin(n * 2.2) * 0.04;
+}
+
+// ---------- Physics ----------
+const tmp = { x: 0, y: 0 };
+function step(dt) {
+  const k = 0.16, damp = 0.72;
+  const ptr = S.pointer;
+  for (const p of P) {
+    let has = false;
+    const attached = p.th < S.formed;
+    if (attached) {
+      if (p.role === 'eyeL') { eyeTarget(p, -1, tmp); has = true; }
+      else if (p.role === 'eyeR') { eyeTarget(p, 1, tmp); has = true; }
+      else if (p.role === 'browL') has = browTarget(p, -1, tmp);
+      else if (p.role === 'browR') has = browTarget(p, 1, tmp);
+      else if (p.role === 'wave') has = waveTarget(p, tmp);
+      else if (p.role === 'ring') has = ringTarget(p, tmp);
+    }
+    if (has) {
+      // Tiny living wobble so the eyes never look frozen.
+      const wob = U * 0.0016;
+      const tx = tmp.x + Math.sin(T * 1.7 + p.ph) * wob, ty = tmp.y + Math.cos(T * 1.3 + p.ph * 1.3) * wob;
+      const kk = (S.blinkT > 0 && (p.role === 'eyeL' || p.role === 'eyeR')) ? 0.38 : k;
+      p.vx += (tx - p.x) * kk; p.vy += (ty - p.y) * kk;
+      p.vx *= damp; p.vy *= damp;
+      p.free = false;
+    } else {
+      swarm(p, dt);
+      p.vx *= 0.94; p.vy *= 0.94;
+      p.free = true;
+    }
+    // Touch: pixels scatter from a finger, then flow back.
+    if (ptr && S.pointerDown) {
+      const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy, R = U * 0.11;
+      if (d2 < R * R) { const d = Math.sqrt(d2) || 1, f = (1 - d / R) * 7; p.vx += dx / d * f; p.vy += dy / d * f; }
+    }
+    p.x += p.vx; p.y += p.vy;
+  }
+}
+
+// ---------- Drawing ----------
+function draw() {
+  // Short motion trails give the swarm its glow; eyes stay crisp.
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  const tr = S.tint;
+  const eyePx = U * 0.105 * 2 / 25 * 0.62;          // pixel size: ~60% of the grid spacing, so pixels read as pixels
+  for (const p of P) {
+    let a, sz, glowA;
+    if (p.free) {
+      a = (S.sleeping ? 0.22 : 0.42) * (0.55 + 0.45 * Math.sin(T * 2 + p.ph)); sz = eyePx * 0.7 * p.sz; glowA = 0.1;
+    } else if (p.role === 'ring') { a = S.listening ? 0.45 + S.level * 0.4 : 0.6; sz = eyePx * 0.7; glowA = 0.12; }
+    else if (p.role === 'wave') { a = 0.8; sz = eyePx * 0.75; glowA = 0.12; }
+    else if (p.role === 'browL' || p.role === 'browR') { a = 0.7 * S.glow; sz = eyePx * 0.8; glowA = 0.06; }
+    else { a = 0.62 * S.glow * (0.9 + 0.1 * Math.sin(T * 3 + p.ph)); sz = eyePx * p.sz; glowA = 0.045; }
+    a = clamp(a, 0, 1);
+    const mix = p.free ? 0.35 : 1;
+    const r = lerp(TEAL[0], tr[0], mix) | 0, g = lerp(TEAL[1], tr[1], mix) | 0, b = lerp(TEAL[2], tr[2], mix) | 0;
+    ctx.fillStyle = `rgba(${r},${g},${b},${glowA})`;
+    ctx.fillRect(p.x - sz * 1.4, p.y - sz * 1.4, sz * 2.8, sz * 2.8);       // soft glow
+    ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+    ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);                       // the pixel
+  }
+}
+
+// ---------- Life: blinking, saccades, breathing, attention ----------
+let nextBlink = 1.5, nextSaccade = 0.6, nextGlance = 4;
+function life(dt) {
+  S.breathe = Math.sin(T * 1.6);
+  // Blink (sometimes a double blink).
+  if (!S.sleeping && T > nextBlink && S.blinkT <= 0 && S.E.shape === 'eye') { S.blinkT = 0.26; nextBlink = T + (Math.random() < 0.2 ? 0.35 : rand(2.4, 5.5)); }
+  if (S.blinkT > 0) { S.blinkT -= dt; const ph = 1 - S.blinkT / 0.26; S.blink = ph < 0.45 ? ph / 0.45 : Math.max(0, 1 - (ph - 0.45) / 0.55); }
+  else S.blink = 0;
+
+  // Where to look: the finger (stands in for a face on camera), or small natural saccades.
+  const attending = S.follow && S.pointer && (T - S.lastPointerMove < 2.5);
+  if (attending) {
+    S.tgx = clamp((S.pointer.x - W / 2) / (W * 0.42), -1, 1);
+    S.tgy = clamp((S.pointer.y - H * 0.45) / (H * 0.45), -1, 1);
+  } else if (S.life && !S.sleeping && T > nextSaccade) {
+    if (T > nextGlance) { S.tgx = rand(-0.9, 0.9); S.tgy = rand(-0.5, 0.4); nextGlance = T + rand(4, 9); nextSaccade = T + rand(0.9, 1.6); }
+    else { S.tgx = clamp(S.tgx * 0.4 + rand(-0.18, 0.18), -1, 1); S.tgy = clamp(S.tgy * 0.4 + rand(-0.12, 0.12), -1, 1); nextSaccade = T + rand(0.5, 2.2); }
+  }
+  if (S.thinking) { S.tgx = 0.45; S.tgy = -0.55; }
+  if (S.sleeping) { S.tgx *= 0.95; S.tgy = 0.1; }
+  // Saccades are quick, like real eyes.
+  const gk = attending ? 0.18 : 0.3;
+  S.gx = lerp(S.gx, S.tgx, gk); S.gy = lerp(S.gy, S.tgy, gk);
+  S.tilt = lerp(S.tilt, (S.E.faceTilt || 0) + (S.listening ? 0.05 : 0), 0.06);
+  S.tint = S.tint.map((c, i) => lerp(c, S.E.tint[i], 0.06));
+  S.glow = lerp(S.glow, S.E.glow * (S.speaking ? 1.08 : 1), 0.08);
+
+  // Voice amplitude (syllable pulses while speaking).
+  S.amp = lerp(S.amp, S.speaking ? S.ampT : 0, 0.25);
+  // Listening level (would come from the microphone).
+  if (S.listening) S.level = lerp(S.level, S.micLevel != null ? S.micLevel : (Math.random() < 0.08 ? rand(0.3, 1) : S.level * 0.9), 0.2);
+  else S.level = lerp(S.level, 0, 0.1);
+  S.formed = lerp(S.formed, S.formedTarget, S.formedTarget > S.formed ? 0.022 : 0.06);
+}
+
+// ---------- Speaking ----------
+let speakTimer = null;
+function speak(text, { voice = true } = {}) {
+  return new Promise((resolve) => {
+    S.speaking = true; showSay(text);
+    // Syllable rhythm: pulses with short gaps, longer pauses at punctuation.
+    const words = text.split(/\s+/); let i = 0;
+    const tick = () => {
+      if (!S.speaking) return;
+      if (i >= words.length * 2) { S.ampT = 0; return; }
+      const w = words[Math.floor(i / 2)] || '';
+      S.ampT = i % 2 === 0 ? rand(0.55, 1) : rand(0.1, 0.3);
+      const pause = /[.,!?]$/.test(w) && i % 2 === 1 ? 260 : 0;
+      i++; speakTimer = setTimeout(tick, rand(70, 140) + pause);
+    };
+    tick();
+    const done = () => { S.speaking = false; S.ampT = 0; clearTimeout(speakTimer); hideSay(); resolve(); };
+    const fallback = 900 + text.length * 62;
+    if (voice && S.voiceOn && 'speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(text);
+      const vs = speechSynthesis.getVoices();
+      u.voice = vs.find((v) => /en[-_]GB/i.test(v.lang) && /male|daniel|george|arthur/i.test(v.name) && !/female/i.test(v.name)) || vs.find((v) => /en[-_]GB/i.test(v.lang)) || vs.find((v) => /^en/i.test(v.lang)) || null;
+      u.rate = 1; u.pitch = 1;
+      let ended = false; const fin = () => { if (!ended) { ended = true; done(); } };
+      u.onend = fin; u.onerror = fin; u.onboundary = () => { S.ampT = rand(0.7, 1); };
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+      setTimeout(fin, fallback + 4000);
+    } else setTimeout(done, fallback);
+  });
+}
+const sayEl = document.getElementById('say');
+function showSay(t) { sayEl.textContent = t; sayEl.style.opacity = 1; }
+function hideSay() { sayEl.style.opacity = 0; }
+
+// ---------- Captions (HUD) ----------
+const capEl = document.getElementById('cap');
+function cap(text, ms = 2600) { return capFn(text, ms); }
+function capFn(text, ms = 2600) {
+  const d = document.createElement('div'); d.textContent = '› ' + text; capEl.appendChild(d);
+  while (capEl.children.length > 4) capEl.firstChild.remove();
+  setTimeout(() => { d.style.opacity = 0; setTimeout(() => d.remove(), 600); }, ms);
+}
+
+// ---------- High-level behaviours ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function goToSleep() {
+  S.listening = S.thinking = false; S.sleeping = true; cap('Entering standby');
+  setExpr('sleepy'); await sleep(1400); setExpr('asleep');
+}
+async function wakeUp() {
+  S.sleeping = false; cap('Waking…');
+  S.formedTarget = 0; setExpr('neutral'); await sleep(900);   // dissolve into the hive…
+  cap('Systems online'); S.formedTarget = 1;                   // …and assemble
+  await sleep(1300); setExpr('happy', 1800);
+}
+async function dissolve() { S.formedTarget = 0; cap('Dispersing'); await sleep(2200); S.formedTarget = 1; cap('Re-forming'); }
+async function listen(ms = 3200) {
+  S.listening = true; setExpr('neutral'); S.tgx = 0; S.tgy = 0; cap('Listening…', ms);
+  await sleep(ms); S.listening = false;
+}
+async function think(ms = 1500) {
+  S.thinking = true; setExpr('thinking'); cap('Processing…', ms);
+  await sleep(ms); S.thinking = false; setExpr('neutral');
+}
+
+const LINES = [
+  'Good morning, sir. All systems are online.',
+  'A rocket pushes hot gas down, very hard. So the rocket goes up. Every push has an equal push back.',
+  'Excellent work, chief engineer.',
+  'I have a joke, if you would like to hear it.',
+  'Scan complete. No threats detected. One excellent engineer present.',
+  'Timer set for five minutes.',
+];
+
+// ---------- Auto "life" demo ----------
+let autoRun = 0;
+async function autoDemo() {
+  const id = ++autoRun;
+  const alive = () => S.auto && id === autoRun;
+  // Guarded versions: once the demo is stopped, its leftover steps do nothing.
+  const g = (fn) => (...a) => (alive() ? fn(...a) : Promise.resolve());
+  const setExpr = g(window.face.setExpr), speak = g(window.face.speak), listen = g(window.face.listen), think = g(window.face.think);
+  const goToSleep = g(window.face.goToSleep), wakeUp = g(window.face.wakeUp), dissolve = g(window.face.dissolve), cap = g(capFn);
+  const scenes = [
+    async () => { setExpr('happy'); await speak(LINES[0]); setExpr('neutral'); await sleep(1800); },
+    async () => { cap('Tracking: Kaleb'); await sleep(2600); },
+    async () => { await listen(3000); await think(1400); setExpr('happy', 1200); await speak(LINES[1]); await sleep(900); },
+    async () => { setExpr('curious', 2400); cap('Curious'); await sleep(2600); },
+    async () => { setExpr('love'); cap('Hug detected'); await speak('You are my favourite human. By a wide margin.'); await sleep(600); setExpr('neutral'); },
+    async () => { setExpr('surprised', 1200); await sleep(1400); setExpr('wink', 1500); await speak(LINES[2]); await sleep(800); },
+    async () => { await dissolve(); await sleep(1500); },
+    async () => { setExpr('dizzy', 2400); cap('Gyroscopes recalibrating'); await sleep(2600); setExpr('neutral'); },
+    async () => { setExpr('sad', 2200); cap('Mood: concerned'); await sleep(2400); setExpr('neutral'); await sleep(1200); },
+    async () => { await goToSleep(); await sleep(3000); },
+    async () => { await wakeUp(); },
+  ];
+  while (alive()) {
+    for (const sc of scenes) { if (!alive()) return; await sc(); }
+  }
+}
+
+// ---------- Pointer / touch ----------
+let downAt = 0, downPos = null, moved = 0, lastTap = 0;
+cv.addEventListener('pointerdown', (e) => {
+  S.pointer = { x: e.clientX, y: e.clientY }; S.pointerDown = true; S.lastPointerMove = T; S.userTouched = true;
+  downAt = performance.now(); downPos = { ...S.pointer }; moved = 0;
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = { x: e.clientX, y: e.clientY };
+  if (S.pointerDown && downPos) moved += Math.hypot(p.x - S.pointer.x, p.y - S.pointer.y);
+  S.pointer = p; S.lastPointerMove = T;
+  // Stroking its face: content squint.
+  if (S.pointerDown && moved > 160 && S.expr !== 'happy' && S.expr !== 'love' && !S.sleeping) { setExpr('happy', 1600); cap('That\'s rather pleasant'); moved = 0; }
+});
+const up = () => {
+  S.pointerDown = false;
+  const dur = performance.now() - downAt;
+  if (dur < 260 && moved < 20) {
+    const now = performance.now();
+    if (S.sleeping) wakeUp();
+    else if (now - lastTap < 350) { setExpr('love', 2200); cap('Double tap: affection'); }
+    else { setExpr('surprised', 600); }
+    lastTap = now;
+  }
+};
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('pointerleave', () => { S.pointerDown = false; });
+
+// ---------- Controls ----------
+const bar = document.getElementById('bar');
+const chips = [];
+function chip(label, fn, isOn) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = label; b.onclick = (e) => { e.stopPropagation(); fn(); updateChips(); }; b._on = isOn; bar.appendChild(b); chips.push(b); return b; }
+function sepEl() { const d = document.createElement('div'); d.className = 'sep'; bar.appendChild(d); }
+function stopAuto() { S.auto = false; autoRun++; S.userTouched = true; }
+chip('▶ Auto life', () => { S.auto = !S.auto; if (S.auto) autoDemo(); else autoRun++; }, () => S.auto);
+chip('🔊 Voice', () => { S.voiceOn = !S.voiceOn; if (S.voiceOn) speak('Voice online.'); }, () => S.voiceOn);
+sepEl();
+chip('Wake', () => { stopAuto(); wakeUp(); });
+chip('Sleep', () => { stopAuto(); goToSleep(); });
+chip('Speak', () => { stopAuto(); speak(pick(LINES)); });
+chip('Listen', () => { stopAuto(); listen(); }, () => S.listening);
+chip('Think', () => { stopAuto(); think(2200); }, () => S.thinking);
+chip('Disperse', () => { stopAuto(); dissolve(); });
+sepEl();
+for (const e of ['neutral', 'happy', 'joy', 'curious', 'surprised', 'thinking', 'focused', 'sad', 'angry', 'sleepy', 'love', 'wink', 'dizzy']) {
+  chip(e[0].toUpperCase() + e.slice(1), () => { stopAuto(); S.sleeping = false; setExpr(e); }, () => S.expr === e);
+}
+sepEl();
+chip('👁 Follow finger', () => { S.follow = !S.follow; }, () => S.follow);
+function updateChips() { for (const b of chips) if (b._on) b.classList.toggle('on', !!b._on()); }
+document.getElementById('toggle').onclick = () => bar.classList.toggle('hide');
+updateChips();
+
+// ---------- Loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  life(dt); step(dt); draw();
+  requestAnimationFrame(frame);
+}
+// Start: pixels arrive as a swarm, then assemble.
+S.formed = 0; S.formedTarget = 0;
+setTimeout(() => { S.formedTarget = 1; cap('Systems online'); }, 700);
+setTimeout(() => { if (!S.userTouched) { S.auto = true; autoDemo(); updateChips(); } }, 3500);
+requestAnimationFrame(frame);
+window.P = P; window.face = { stopAuto, S, setExpr, speak, listen, think, wakeUp, goToSleep, dissolve };
+</script>
+</body>
+</html>
