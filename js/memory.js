@@ -8,8 +8,11 @@ const DEFAULTS = {
   favColor: '',
   settings: {
     volume: 0.8,
-    voicePitch: 1.6,
-    voiceRate: 1.05,
+    voicePitch: 1.0,
+    voiceRate: 1.0,
+    voiceName: '',    // chosen text-to-speech voice ('' = best British voice available)
+    title: 'sir',     // what the robot calls him: sir / boss / captain / chief / name
+    town: '',         // for weather
     camera: true,
     mic: true,
     bedtime: '19:30',
@@ -17,7 +20,7 @@ const DEFAULTS = {
     maxSpeed: 0.7,
     sleepAfterMin: 6,
     btAuto: true,
-    voiceStyle: 'mix', // beeps | mix | words
+    voiceStyle: 'words', // words | mix (words + soft tones) | beeps
   },
   stats: { pets: 0, games: 0, feeds: 0, wakes: 0, parrots: 0 },
   family: [], // [{name, descriptors: []}] — used by face recognition
@@ -44,6 +47,15 @@ function load() {
 }
 
 export const mem = load();
+// Personality v2 (calm assistant): move old droid voice settings to the new defaults once.
+if ((mem.personaVersion || 1) < 2) {
+  mem.settings.voicePitch = 1.0;
+  mem.settings.voiceRate = 1.0;
+  mem.settings.voiceStyle = 'words';
+  mem.settings.title = mem.settings.title || 'sir';
+  mem.personaVersion = 2;
+  try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
+}
 
 let saveTimer = null;
 export function save() {

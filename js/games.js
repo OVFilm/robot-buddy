@@ -1,4 +1,6 @@
 // Games and tool activities.
+import { addr, P } from './persona.js';
+import { hud } from './hud.js';
 import { bus, sleep, rand, pick, clamp } from './bus.js';
 import { mem, bump } from './memory.js';
 import { SFX, playMusic } from './sound.js';
@@ -51,27 +53,27 @@ function waitFor(type, ms) {
 // ---------- Peekaboo ----------
 async function peekaboo(stopped) {
   emote('happy', 0);
-  await speak('Let\'s play peekaboo! Cover my eyes!');
+  await speak('Peekaboo. Cover my eyes when you\'re ready.');
   for (let round = 0; round < 4 && !stopped(); round++) {
     const c = await waitFor('covered', 15000);
-    if (!c) { await speak('Where did you go?'); break; }
+    if (!c) { await speak('Hmm. I seem to have lost you.'); break; }
     face.set('curious', 'question');
     beep('curious', 3);
     const u = await waitFor('uncovered', 12000);
     if (!u) break;
     face.set('laugh');
     SFX.giggle();
-    await speak(pick(['Peekaboo!', 'There you are!', 'Boo! Hehe!', 'I see you!']), { noBeeps: true });
+    await speak(pick(['Peekaboo.', 'There you are.', 'Found you.', 'Visual contact re-established.']), { noBeeps: true });
     B.happyBounce();
     await sleep(800);
   }
   emote('joy', 2000);
-  await speak('That was fun!');
+  await speak('Most enjoyable.');
 }
 
 // ---------- Freeze dance ----------
 async function freezeDance(stopped) {
-  await speak('Freeze dance! Dance when the music plays, and freeze when it stops!');
+  await speak('Freeze dance. Dance while the music plays, and freeze the instant it stops. I\'ll be watching for movement.');
   let caught = 0;
   for (let round = 0; round < 5 && !stopped(); round++) {
     const stopMusic = playMusic(128);
@@ -90,49 +92,49 @@ async function freezeDance(stopped) {
     if (moved > 4) {
       caught++;
       emote('laugh', 1500); SFX.giggle();
-      await speak(pick(['I saw you wiggle!', 'You moved! Hehe!', 'Gotcha!']));
+      await speak(pick(['Movement detected. I saw that.', 'A wiggle! Caught on camera.', 'Motion sensors say you moved.']));
     } else {
       emote('surprised', 1500); beep('excited', 4);
-      await speak(pick(['Wow, like a statue!', 'Perfect freeze!', 'You didn\'t move at all!']));
+      await speak(pick(['Zero movement. Remarkable.', 'Perfectly still. Statue-grade.', 'Not a single pixel moved. Impressive.']));
     }
   }
   emote('proud', 2500);
-  await speak('Great dancing!');
+  await speak('Excellent dancing, if I may say so.');
 }
 
 // ---------- Colour game ----------
 const COLOR_LINES = {
-  red: 'That\'s red, like a fire truck!', orange: 'Orange! Like my trash cubes!', yellow: 'Yellow, like a school bus!',
-  green: 'Green! Like a garbage truck!', blue: 'Blue, like the sky!', purple: 'Purple! Fancy!', pink: 'That\'s pink!',
-  white: 'That looks white!', black: 'That\'s black!', grey: 'Grey, like a robot!', brown: 'Brown, like dirt!',
+  red: 'Red. Same as a fire truck.', orange: 'Orange. Like a traffic cone.', yellow: 'Yellow. School bus yellow, specifically.',
+  green: 'Green. Garbage truck green.', blue: 'Blue. Like a clear sky.', purple: 'Purple. A rather regal choice.', pink: 'Pink.',
+  white: 'That reads as white.', black: 'Black. Or very dark.', grey: 'Grey. My personal favourite.', brown: 'Brown. Like tree bark.',
 };
 async function colourGame(stopped) {
-  await speak('Hold something up in front of my eyes and I\'ll tell you what colour it is!');
+  await speak('Colour analysis ready. Hold something up in front of my camera.');
   for (let round = 0; round < 6 && !stopped(); round++) {
     face.set('focused');
     await sleep(2500);
     const c = centerColor();
     if (!c) break;
     face.set('happy');
-    beep('happy', 3);
+    hud(`Colour analysis: ${c}`);
     await speak(COLOR_LINES[c] || `That's ${c}!`, { noBeeps: true });
     if (!mem.favColor) {
-      await speak('Show me another one!');
+      await speak('Next item, please.');
     } else if (c === mem.favColor) {
-      emote('love', 1500); await speak('That\'s your favourite colour!');
+      emote('love', 1500); await speak('Your favourite colour, I believe.');
     }
     await sleep(1500);
   }
-  await speak('I love colours!');
+  await speak('Colour analysis complete.');
 }
 
 // ---------- Hide and seek ----------
 async function hideAndSeek(stopped) {
-  await speak(`Hide and seek! You hide, ${kid()}, and I'll find you! I'm closing my eyes!`);
+  await speak(`Hide and seek. You hide, ${kid()}, and I'll begin the search. Counting now.`);
   face.set('asleep');
   for (let i = 1; i <= 10 && !stopped(); i++) { await speak(String(i), { noBeeps: true, rate: 1.1 }); await sleep(300); }
   face.set('focused');
-  await speak('Ready or not, here I come!');
+  await speak('Ready or not, search initiated.');
   const end = performance.now() + 60000;
   let found = false;
   while (performance.now() < end && !stopped()) {
@@ -144,16 +146,16 @@ async function hideAndSeek(stopped) {
   }
   if (found) {
     emote('laugh', 2500); SFX.tada(); B.happyBounce();
-    await speak(`Found you, ${kid()}!`);
+    await speak(`Target located. Found you, ${kid()}.`);
   } else {
     emote('sad', 2500);
-    await speak('I give up! Come out, come out!');
+    await speak('I concede. You win this round. Come on out.');
   }
 }
 
 // ---------- Guard mode ----------
 async function guard(stopped) {
-  await speak('Guard mode! Nobody touches your stuff!');
+  await speak('Sentry mode engaged. I\'ll watch your things.');
   face.set('focused');
   const end = performance.now() + 5 * 60 * 1000;
   while (performance.now() < end && !stopped()) {
@@ -161,7 +163,7 @@ async function guard(stopped) {
       emote('angry', 2500, 'exclaim');
       SFX.scared();
       B.drive(0.5, 0.5, 250);
-      await speak(pick(['Intruder alert! Intruder alert!', 'Halt! Who goes there?', 'Hands off!']));
+      await speak(pick(['Intruder alert. Movement in the protected zone.', 'Halt. Please identify yourself.', 'Those belong to my engineer. Hands off.']));
       await sleep(3000);
       face.set('focused');
     }
@@ -173,7 +175,7 @@ async function guard(stopped) {
 const needBody = async () => {
   if (B.body.connected) return true;
   emote('sad', 2000);
-  await speak('I need my wheels for that one! My body isn\'t connected.');
+  await speak('That requires the drive system, and it isn\'t connected right now.');
   return false;
 };
 
@@ -204,19 +206,19 @@ async function seek(ids, closeSize = 0.35, timeout = 25000, stopped = () => fals
 async function garbagePatrol(stopped) {
   if (!(await needBody())) return;
   const tool = B.body.tool || 'claw';
-  await speak('Garbage patrol! Beep beep! Let\'s find some trash!');
+  await speak('Garbage patrol initiated. Scanning for debris.');
   if (tool === 'forklift') {
     const P = TOOL_POSE.forklift;
     await B.servo('lift', P.liftDown, 120);
     const bin = await seek([30], 0.45, 25000, stopped);
-    if (!bin) { await speak('I can\'t find the dumpster.'); return; }
+    if (!bin) { await speak('I can\'t locate the dumpster.'); return; }
     await B.drive(0.25, 0.25, 600); await sleep(700);
     await B.servo('lift', P.liftUp, 60); await sleep(1200);
-    emote('proud', 1500); await speak('Got the dumpster!');
+    emote('proud', 1500); await speak('Dumpster secured.');
     const zone = await seek([31], 0.4, 25000, stopped);
-    if (!zone) { await speak('Where is the dump?'); return; }
+    if (!zone) { await speak('I can\'t find the dump zone.'); return; }
     await B.servo('lift', P.tipFwd, 60); await sleep(1500);
-    emote('joy', 2000); SFX.tada(); await speak('Dumped it! Yay!');
+    emote('joy', 2000); SFX.tada(); await speak('Load delivered.');
     await B.servo('lift', P.liftDown, 60);
     SFX.beepBeep(); await B.drive(-0.35, -0.35, 1500); await sleep(1600);
   } else {
@@ -225,15 +227,15 @@ async function garbagePatrol(stopped) {
       await B.servo('act', P.open, 150);
       await B.servo('lift', P.liftDown, 120);
       const cube = await seek([10, 11, 12, 13, 14, 15, 16, 17, 18, 19], 0.4, 25000, stopped);
-      if (!cube) { await speak('No more trash! The street is clean!'); break; }
+      if (!cube) { await speak('No debris remaining. Sector clean.'); break; }
       await B.drive(0.2, 0.2, 350); await sleep(400);
       await B.servo('act', P.closed, 120); await sleep(600);
       await B.servo('lift', P.liftUp, 80); await sleep(900);
-      emote('joy', 1500); SFX.munch(); await speak(pick(['Got one!', 'Yoink!', 'Trash collected!']));
+      emote('joy', 1500); SFX.munch(); await speak(pick(['Collected.', 'Got it.', 'Debris secured.']));
       const bin = await seek([30], 0.45, 20000, stopped);
       if (bin) {
         await B.servo('act', P.open, 150); await sleep(600);
-        await speak('In the dumpster!');
+        await speak('Deposited.');
         brain.hunger = Math.max(0, brain.hunger - 0.4);
       } else {
         await B.servo('lift', P.liftDown, 80); await B.servo('act', P.open, 150);
@@ -242,13 +244,13 @@ async function garbagePatrol(stopped) {
     }
   }
   emote('proud', 2500);
-  await speak(`Good job, team! ${kid()}, we make a great garbage crew!`);
+  await speak(`Mission complete. Fine teamwork, ${kid()}.`);
 }
 
 async function bulldozer(stopped) {
   if (!(await needBody())) return;
   const P = TOOL_POSE.blade;
-  await speak('Bulldozer mode! Vroom vroom!');
+  await speak('Construction mode. Clearing the site.');
   for (let i = 0; i < 3 && !stopped(); i++) {
     await B.servo('lift', P.liftDown, 100);
     face.set('focused');
@@ -257,13 +259,13 @@ async function bulldozer(stopped) {
     SFX.beepBeep(); await B.drive(-0.4, -0.4, 1200); await sleep(1300);
     await B.drive(0.4, -0.4, 300); await sleep(400);
   }
-  emote('proud', 2000); await speak('Construction complete!');
+  emote('proud', 2000); await speak('Site cleared. Construction complete.');
 }
 
 async function drawPicture(stopped) {
   if (!(await needBody())) return;
   const P = TOOL_POSE.pen;
-  await speak('I\'m going to draw you a picture! Put some paper under me!');
+  await speak('Pen plotter ready. Please place some paper underneath me.');
   await sleep(3000);
   await B.servo('lift', P.liftDown, 60); await sleep(600);
   face.set('focused');
@@ -277,29 +279,29 @@ async function drawPicture(stopped) {
   }
   await B.servo('lift', P.liftUp, 60);
   emote('proud', 2500); SFX.tada();
-  await speak(pick(['Ta-da! It\'s a masterpiece!', 'It\'s a picture of you! Kind of!', 'I call it: robot art!']));
+  await speak(pick(['Drawing complete. I call it: Untitled, Number One.', 'Finished. It\'s modern art. Very modern.', 'Done. Frame-worthy, I think.']));
 }
 
 async function catapult(stopped) {
   if (!(await needBody())) return;
   const P = TOOL_POSE.catapult;
   await B.servo('act', P.cocked, 100);
-  await speak('Load my catapult! Then show me the target!');
+  await speak('Load the catapult, then show me the target.');
   await sleep(4000);
   const target = await seek([32], 0.15, 20000, stopped);
-  if (!target) await speak('I\'ll just fire straight ahead!');
+  if (!target) await speak('No target found. Firing straight ahead.');
   await speak('Three, two, one...', { noBeeps: true });
   await B.servo('act', P.fire, 999);
   SFX.surprise();
   await sleep(500);
-  emote('joy', 2000); await speak('Fire! Did I hit it?');
+  emote('joy', 2000); await speak('Launched. Did we hit it?');
   await B.servo('act', P.cocked, 80);
 }
 
 async function boxing(stopped) {
   if (!(await needBody())) return;
   const P = TOOL_POSE.punch;
-  await speak('Boxing time! Set up some cups for me to knock over!');
+  await speak('Punch test. Set up some cups for me to knock over.');
   await sleep(3000);
   for (let i = 0; i < 4 && !stopped(); i++) {
     face.set('angry');
@@ -309,7 +311,7 @@ async function boxing(stopped) {
     beep('excited', 3);
     await B.drive(-0.3, -0.3, 300); await sleep(500);
   }
-  emote('proud', 2500); await speak('I am the champion!');
+  emote('proud', 2500); await speak('Test complete. Undefeated.');
 }
 
 // ---------- Command routing ----------

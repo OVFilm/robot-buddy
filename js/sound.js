@@ -1,5 +1,7 @@
 // Procedural robot sounds with Web Audio (no audio files needed).
 import { rand } from './bus.js';
+import { mem } from './memory.js';
+const droidStyle = () => (mem.settings.voiceStyle || 'words') === 'beeps';
 
 let ac = null;
 let master = null;
@@ -51,7 +53,7 @@ function noise(dur, { vol = 0.2, delay = 0, freq = 1200 } = {}) {
   src.start(a.currentTime + delay);
 }
 
-export const SFX = {
+const DROID_SFX = {
   chirp() { tone(900, 0.08, { slide: 600 }); tone(1500, 0.08, { delay: 0.09, slide: -300 }); },
   happy() { [660, 880, 990, 1320].forEach((f, i) => tone(f, 0.09, { delay: i * 0.07, type: 'triangle', vol: 0.2 })); },
   sad() { tone(600, 0.35, { slide: -320, type: 'triangle', vol: 0.18 }); tone(420, 0.4, { delay: 0.32, slide: -200, type: 'triangle', vol: 0.15 }); },
@@ -89,7 +91,32 @@ const MOODS = {
   neutral: { base: 800, spread: 450, len: [0.05, 0.12], gap: 0.04, rise: 0, wave: ['sine', 'triangle', 'square'] },
   grumble: { base: 300, spread: 120, len: [0.06, 0.12], gap: 0.02, rise: 0, wave: ['sawtooth'] },
 };
+// Soft assistant interface tones (the default personality).
+function chime(notes, { gap = 0.09, dur = 0.16, vol = 0.07, type = 'sine' } = {}) {
+  notes.forEach((f, i) => { tone(f, dur, { delay: i * gap, type, vol }); tone(f * 2, dur * 0.8, { delay: i * gap, type: 'sine', vol: vol * 0.25 }); });
+  return Math.round((notes.length * gap + dur) * 1000);
+}
+const SOFT_SFX = {
+  chirp: () => chime([1320]), boop: () => chime([880], { vol: 0.05 }),
+  happy: () => chime([784, 1175]), tada: () => chime([659, 880, 1319], { gap: 0.11, dur: 0.3 }),
+  sad: () => chime([659, 494], { gap: 0.18, dur: 0.3 }), question: () => chime([880, 1109]),
+  surprise: () => chime([1047, 1568], { gap: 0.05 }), giggle: () => chime([1175, 1397, 1175], { gap: 0.07, vol: 0.05 }),
+  scared: () => chime([740, 698, 659], { gap: 0.08 }), angry: () => chime([330, 311], { type: 'triangle', gap: 0.12 }),
+  error: () => chime([440, 349], { type: 'triangle', gap: 0.14 }), dizzy: () => chime([988, 880, 784, 698], { gap: 0.06 }),
+  wake: () => { tone(220, 0.6, { type: 'sine', vol: 0.08, slide: 660 }); return chime([880, 1319], { gap: 0.12 }) + 400; },
+  sleep: () => { tone(880, 0.7, { type: 'sine', vol: 0.07, slide: -700 }); return 700; },
+  hum: () => { tone(196, 1.2, { type: 'sine', vol: 0.05, slide: 30 }); return 1200; },
+  purr: () => chime([523, 659], { vol: 0.05, dur: 0.3 }), munch: () => chime([1568, 1760, 2093], { gap: 0.05, vol: 0.05 }),
+  beepBeep: () => chime([1000, 1000, 1000], { gap: 0.3, type: 'triangle', vol: 0.06 }),
+};
+export const SFX = new Proxy({}, { get: (_, k) => (droidStyle() ? DROID_SFX[k] : SOFT_SFX[k] || DROID_SFX[k]) || (() => 0) });
+
 export function chatter(mood = 'neutral', syllables = 0) {
+  if (!droidStyle()) {
+    // Assistant style: one soft tone instead of droid babble.
+    const notes = { happy: [784, 1175], excited: [880, 1319], sad: [587, 440], scared: [740, 659], angry: [330, 311], curious: [880, 1109], grumble: [392, 349] }[mood] || [988];
+    return chime(notes, { vol: 0.045 });
+  }
   const m = MOODS[mood] || MOODS.neutral;
   const n = syllables || 3 + Math.floor(Math.random() * 6);
   let t = 0;

@@ -26,6 +26,16 @@ Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brai
 - **Mission cards:** show a printed/vinyl card to its face to start Garbage Patrol, Dance Party, Guard Mode or Sleepy Time.
 - **Tools:** show an attachment's sticker to its face before putting it on; it switches games to match.
 
+## Personality
+
+A calm, clever assistant for a smart kid: polite, dry wit, treats him as the chief engineer. Real explanations, no baby talk, still warm when he's sad.
+- **What it calls him:** parent menu, *It calls him*: sir / boss / captain / chief / just his name.
+- **Voice:** picks a British voice if the phone has one (Android: *Google UK English Male*). You can choose another in the parent menu.
+- **Readouts:** short on-screen lines ("Identity confirmed: Kaleb", "Battery 82%") and a scanner ring while it listens.
+- **Abilities:** answers ~45 *why/how* questions (sky, rockets, magnets, volcanoes, garbage trucks…) with "want to know more?"; timers and reminders ("remind me in 10 minutes to brush my teeth"); weather (set your town in the parent menu); status report; spelling; protocols ("party protocol", "sentry mode", "scan the room", and a self-destruct that is firmly disabled).
+- Questions it couldn't answer are listed in the parent menu, so you can answer them together.
+- Droid beeps are still available as a talking style.
+
 ## Talking with it
 
 - **Hold a finger still on its face** (or tap 🎤 Talk in the panel) and talk, like a walkie-talkie. When it asks a question, it listens for the answer by itself, so a chat can go back and forth.

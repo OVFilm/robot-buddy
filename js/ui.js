@@ -3,7 +3,8 @@
 import { bus, sleep } from './bus.js';
 import { mem, save, resetMemory, exportMemory } from './memory.js';
 import { setVolume, SFX, chatter } from './sound.js';
-import { listen, canListen, say } from './voice.js';
+import { listen, canListen, say, englishVoices, pickVoice } from './voice.js';
+import { P } from './persona.js';
 import { vision, teachFace, forgetFaces } from './vision.js';
 import { battery, pauseMic } from './senses.js';
 import { brain, emote, speak } from './brain.js';
@@ -84,7 +85,7 @@ function closePanel() { $('panel').classList.add('hidden'); clearTimeout(panelTi
 
 async function runButton(cmd) {
   if (cmd !== '__listen') { bus.emit('command', { cmd, from: 'button' }); return; }
-  if (!canListen) { await speak('My ears can\'t understand words on this phone. Try the buttons!'); return; }
+  if (!canListen) { await speak('Speech recognition isn\'t available on this device. The buttons will have to do.'); return; }
   bus.emit('talkRequest');
 }
 bus.on('listening', ({ on }) => $('listening').classList.toggle('hidden', !on));
@@ -143,11 +144,14 @@ function openParent() {
       ${field('Kid\'s name', `<input id="pKid" value="${mem.kidName}">`)}
       ${field('Robot\'s name', `<input id="pRobot" value="${mem.robotName}">`)}
       ${field('Favourite colour', `<input id="pFav" value="${mem.favColor}">`)}
+      ${field('It calls him', `<select id="pTitle">${['sir', 'boss', 'captain', 'chief', 'name'].map((t) => `<option value="${t}" ${s.title === t ? 'selected' : ''}>${t === 'name' ? 'Just his name' : t}</option>`).join('')}</select>`)}
+      ${field('Your town (for weather)', `<input id="pTown" placeholder="e.g. Ottawa" value="${s.town || ''}">`)}
     </div>
 
     <h3>Voice &amp; sound</h3>
     <div class="row">
-      ${field('Talking style', `<select id="pStyle"><option value="beeps">Beeps only (droid)</option><option value="mix">Beeps + words</option><option value="words">Mostly words</option></select>`)}
+      ${field('Talking style', `<select id="pStyle"><option value="words">Assistant (words)</option><option value="mix">Words + soft tones</option><option value="beeps">Droid beeps only</option></select>`)}
+      ${field('Voice', `<select id="pVoice"><option value="">Best British voice</option>${englishVoices().map((v) => `<option ${s.voiceName === v.name ? 'selected' : ''}>${v.name}</option>`).join('')}</select>`)}
       ${field('Volume', `<input type="range" id="pVol" min="0" max="1" step="0.05" value="${s.volume}">`)}
       ${field('Voice pitch', `<input type="range" id="pPitch" min="0.8" max="2" step="0.05" value="${s.voicePitch}">`)}
     </div>
@@ -188,7 +192,7 @@ function openParent() {
     <button class="ghost" id="pExport">Copy memory backup</button>
     <button class="danger" id="pReset">Reset everything</button>
   `;
-  $('pStyle').value = s.voiceStyle || 'mix';
+  $('pStyle').value = s.voiceStyle || 'words';
   $('parent').classList.remove('hidden');
   const upd = () => {
     $('pStatus').textContent =
@@ -206,6 +210,9 @@ function openParent() {
     mem.robotName = $('pRobot').value.trim();
     mem.favColor = $('pFav').value.trim().toLowerCase();
     s.voiceStyle = $('pStyle').value;
+    s.title = $('pTitle').value;
+    s.town = $('pTown').value.trim();
+    s.voiceName = $('pVoice').value; pickVoice();
     s.volume = +$('pVol').value; setVolume(s.volume);
     s.voicePitch = +$('pPitch').value;
     s.bedtime = $('pBed').value || s.bedtime;
@@ -222,7 +229,7 @@ function openParent() {
     try { await B.connect({ choose: true }); $('pConnect').textContent = 'Body connected ✓'; }
     catch (e) { alert('Could not connect: ' + e.message); }
   };
-  $('pTestVoice').onclick = () => { commit(); speak(`Hi ${mem.kidName || 'there'}! I'm ${mem.robotName || 'your robot'}!`); };
+  $('pTestVoice').onclick = () => { commit(); speak(`${P.greet()} ${mem.robotName || 'Your assistant'}, at your service.`); };
   $('pTeach').onclick = async () => {
     const name = $('pFaceName').value.trim() || mem.kidName;
     if (!name) { alert('Enter a name first'); return; }
@@ -251,7 +258,10 @@ function openParent() {
     const about = [k.age && `age ${k.age}`, k.favFood && `food: ${k.favFood}`, k.favAnimal && `animal: ${k.favAnimal}`, k.favColour && `colour: ${k.favColour}`, ...(k.pets || []).map((p) => `${p.kind} ${p.name}`), ...(k.friends || []).map((f) => `friend ${f}`)].filter(Boolean);
     $('pLearned').innerHTML = (about.length ? `<div style="opacity:.8;margin-bottom:6px">About ${mem.kidName || 'him'}: ${about.join(' · ')}</div>` : '') +
       (list.length ? list.map((e) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #ffffff14"><span><b>${e.name}</b> <i>(${e.kind || '?'})</i> ${e.kind ? (recall(e) || '') : ''}</span><button class="ghost" data-forget="${e.word}" style="padding:2px 10px">✕</button></div>`).join('') : '<i>Nothing yet. It learns when he tells it about new people, places and things.</i>');
+    const qs = (mem.unanswered || []).slice().reverse();
+    if (qs.length) $('pLearned').innerHTML += `<h3 style="margin-top:14px">Questions it couldn't answer</h3><div style="opacity:.85">${qs.map((q) => `<div>“${q.q}” <span style="opacity:.6">${new Date(q.at).toLocaleDateString()}</span></div>`).join('')}</div><button class="ghost" id="pClearQs" style="margin-top:6px">Clear list</button>`;
     $('pLearned').querySelectorAll('[data-forget]').forEach((b) => (b.onclick = () => { forget(b.dataset.forget); showLearned(); }));
+    const cq = document.getElementById('pClearQs'); if (cq) cq.onclick = () => { mem.unanswered = []; save(); showLearned(); };
   };
   showLearned();
   $('pExport').onclick = async () => { try { await navigator.clipboard.writeText(exportMemory()); alert('Copied'); } catch (e) { prompt('Copy this:', exportMemory()); } };

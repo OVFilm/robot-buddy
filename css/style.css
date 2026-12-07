@@ -50,3 +50,15 @@ html, body { margin: 0; height: 100%; background: #000; color: #dff; overflow: h
 @media (orientation: portrait) { .grid { grid-template-columns: repeat(3, 1fr); } .grid button { font-size: 14vmin; } .grid button span { font-size: 4vmin; } }
 
 #heard { position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); max-width: 70vw; padding: 6px 14px; border-radius: 16px; background: rgba(47,230,208,.15); color: #bff; font: 600 18px system-ui, sans-serif; z-index: 6; text-align: center; }
+
+/* Assistant readouts */
+#hud { position: fixed; left: 16px; bottom: 14px; z-index: 5; pointer-events: none; font: 600 13px ui-monospace, 'Roboto Mono', Menlo, monospace; color: #7ff3e4; text-shadow: 0 0 6px rgba(47,230,208,.6); letter-spacing: .04em; }
+.hudLine { opacity: .9; margin-top: 3px; animation: hudIn .25s ease-out; transition: opacity .6s; }
+.hudLine.fade { opacity: 0; }
+@keyframes hudIn { from { opacity: 0; transform: translateX(-8px); } to { opacity: .9; transform: none; } }
+#hudRing { position: fixed; left: 50%; top: 43%; width: 86vmin; height: 86vmin; margin: -43vmin 0 0 -43vmin; border-radius: 50%; pointer-events: none; z-index: 3;
+  border: 1px dashed rgba(47,230,208,.22); opacity: 0; transition: opacity .3s; }
+#hudRing::before { content: ''; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid transparent; border-top-color: rgba(127,243,228,.85); border-left-color: rgba(127,243,228,.25); filter: drop-shadow(0 0 6px rgba(47,230,208,.7)); }
+#hudRing.on { opacity: 1; }
+#hudRing.on::before { animation: hudSpin 1.2s linear infinite; }
+@keyframes hudSpin { to { transform: rotate(360deg); } }

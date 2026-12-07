@@ -9,6 +9,9 @@ import { vision } from './vision.js';
 import { brain, emote, speak, doCommand } from './brain.js';
 import * as B from './body.js';
 import * as L from './learn.js';
+import { trySkill, timerLength } from './skills.js';
+import { addr, Addr, P } from './persona.js';
+import { hud } from './hud.js';
 import { TOPICS, ANIMAL_SOUNDS, INVENT, PRETEND, MORE_JOKES, MORE_RIDDLES, MORE_WYR, CHAT_QUESTIONS, CHAT_REPLIES } from './chat-topics.js';
 
 // ---------- Memory about Kaleb ----------
@@ -22,7 +25,7 @@ kidMem.asked ||= {};
 kidMem.news ||= [];
 kidMem.topics ||= {};
 
-const K = () => mem.kidName || 'buddy';
+const K = () => mem.kidName || 'friend';
 const R = () => mem.robotName || 'Robot';
 
 // ---------- Text helpers ----------
@@ -52,81 +55,81 @@ const isNo = (t) => has(t, 'no', 'nope', 'nah', 'not really', 'i dont', 'no than
 
 // ---------- Content banks ----------
 const FACTS = [
-  'Garbage trucks can pick up and empty a whole trash can in about ten seconds!',
-  'Some garbage trucks have a robot arm that grabs the bins all by itself. Just like me!',
-  'A garbage truck can carry as much as about ten elephants worth of trash!',
-  'The biggest dinosaurs were longer than three school buses!',
-  'Some dinosaurs had feathers, like big scary chickens!',
-  'An octopus has three hearts! I only have one battery.',
-  'A day on Venus is longer than a whole year on Venus!',
-  'Astronauts grow a tiny bit taller in space!',
-  'The sun is so big that a million Earths could fit inside it!',
-  'Sharks were around before dinosaurs!',
-  'Honey never goes bad. People found honey thousands of years old and it was still good!',
-  'A cheetah can run as fast as a car on the highway!',
-  'Your bones are stronger than steel for their size!',
-  'Bananas are berries, but strawberries are not! Silly fruit!',
-  'Sea otters hold hands when they sleep so they don\'t float away!',
-  'Recycling one can saves enough power to run a TV for three hours!',
-  'Elephants can\'t jump. Not even a little hop!',
-  'Butterflies taste things with their feet!',
-  'If you put a rubber band on a pencil and let it go, it stores energy, like a catapult!',
-  'Rockets go up by pushing gas down really, really fast!',
-  'Robots on Mars drive around exploring all by themselves!',
-  'A snail can sleep for three years!',
-  'The loudest animal is the sperm whale. Louder than a garbage truck!',
-  'Cows have best friends, and they get sad when they are apart!',
+  'A garbage truck can lift, empty and set down a full bin in about ten seconds.',
+  'Automated garbage trucks use a robotic arm to grab the bins. A close relative of mine, professionally speaking.',
+  'A full garbage truck can carry roughly the weight of ten elephants.',
+  'The longest dinosaurs were longer than three school buses parked end to end.',
+  'Many dinosaurs had feathers. Birds are, technically, living dinosaurs.',
+  'An octopus has three hearts and blue blood. I have one battery and I manage.',
+  'A day on Venus is longer than a year on Venus. It spins that slowly.',
+  'Astronauts grow up to five centimetres taller in space, because their spines stretch out without gravity.',
+  'About one million Earths could fit inside the Sun.',
+  'Sharks have existed for over four hundred million years. They are older than trees.',
+  'Honey never spoils. Archaeologists have found three-thousand-year-old honey that was still edible.',
+  'A cheetah can reach a hundred kilometres an hour in about three seconds. As fast as a sports car.',
+  'Bone is, for its weight, stronger than steel.',
+  'Bananas are berries. Strawberries, oddly, are not.',
+  'Sea otters hold hands while they sleep so they don\'t drift apart.',
+  'Recycling one aluminium can saves enough energy to run a television for three hours.',
+  'Butterflies taste with their feet.',
+  'A stretched rubber band stores energy. Let it go and that energy becomes motion. Same idea as a catapult.',
+  'Rockets work by pushing gas down very hard, which pushes the rocket up. Newton\'s third law: every push has an equal push back.',
+  'There are robots driving around on Mars right now, exploring on their own.',
+  'Light from the Sun takes about eight minutes to reach Earth.',
+  'Lightning is about five times hotter than the surface of the Sun.',
+  'Your brain uses about as much power as a dim light bulb. Very efficient.',
+  'Sound travels about four times faster through water than through air.',
+  'A blue whale\'s heart is about the size of a small car.',
+  'The Moon is slowly moving away from Earth, about four centimetres every year.',
 ];
 const RIDDLES = [
-  { q: 'What has wheels, eats garbage, and goes beep beep?', a: ['garbage truck', 'truck', 'you', 'robot'], ans: 'A garbage truck! Or me!' },
-  { q: 'What has hands but can\'t clap?', a: ['clock', 'watch'], ans: 'A clock!' },
-  { q: 'What gets wetter the more it dries?', a: ['towel'], ans: 'A towel!' },
-  { q: 'What has a neck but no head?', a: ['bottle', 'shirt'], ans: 'A bottle!' },
-  { q: 'What do you call a sleeping dinosaur?', a: ['dino snore', 'dinosnore', 'snore'], ans: 'A dino-snore!' },
-  { q: 'What has four legs but can\'t walk?', a: ['table', 'chair'], ans: 'A table!' },
-  { q: 'What goes up but never comes down?', a: ['age', 'birthday', 'older'], ans: 'Your age!' },
-  { q: 'What has one eye but can\'t see?', a: ['needle'], ans: 'A needle!' },
-  { q: 'What is full of holes but still holds water?', a: ['sponge'], ans: 'A sponge!' },
-  { q: 'What kind of tree fits in your hand?', a: ['palm'], ans: 'A palm tree!' },
+  { q: 'What has wheels, collects trash, and backs up with a warning beep?', a: ['garbage truck', 'truck'], ans: 'A garbage truck.' },
+  { q: 'What has hands but cannot clap?', a: ['clock', 'watch'], ans: 'A clock.' },
+  { q: 'What gets wetter the more it dries?', a: ['towel'], ans: 'A towel.' },
+  { q: 'What has a neck but no head?', a: ['bottle', 'shirt'], ans: 'A bottle.' },
+  { q: 'What has four legs but cannot walk?', a: ['table', 'chair'], ans: 'A table.' },
+  { q: 'What goes up but never comes down?', a: ['age', 'birthday', 'older'], ans: 'Your age.' },
+  { q: 'What has one eye but cannot see?', a: ['needle'], ans: 'A needle.' },
+  { q: 'What is full of holes but still holds water?', a: ['sponge'], ans: 'A sponge.' },
+  { q: 'The more you take, the more you leave behind. What are they?', a: ['footsteps', 'steps', 'foot'], ans: 'Footsteps.' },
+  { q: 'What can travel around the world while staying in one corner?', a: ['stamp'], ans: 'A stamp.' },
 ];
 const WYR = [
   ['have a pet dinosaur', 'a pet dragon'],
-  ['drive a garbage truck', 'fly a rocket ship'],
-  ['eat ice cream for dinner', 'pizza for breakfast'],
+  ['drive a garbage truck', 'fly a rocket'],
   ['be able to fly', 'be invisible'],
   ['live in a treehouse', 'live in a submarine'],
   ['have robot arms', 'robot legs'],
-  ['swim with sharks', 'climb a volcano'],
-  ['be super tiny like an ant', 'giant like a dinosaur'],
-  ['have a monkey tail', 'elephant ears'],
-  ['play in the snow', 'play at the beach'],
-  ['talk to animals', 'talk to robots like me'],
-  ['ride a giant snail', 'a tiny horse'],
+  ['explore the deep ocean', 'explore outer space'],
+  ['be as small as an ant', 'as big as a dinosaur'],
+  ['invent a flying car', 'invent a teleporter'],
+  ['talk to animals', 'speak every language'],
+  ['build a robot army', 'build a giant robot suit'],
 ];
 const KNOCK = [
-  ['Lettuce', 'Lettuce in, it\'s cold out here!'],
-  ['Boo', 'Aww, don\'t cry! It\'s just me!'],
+  ['Lettuce', 'Lettuce in, it\'s cold out here.'],
+  ['Boo', 'No need to cry. It\'s only me.'],
   ['Robot', 'Robot-iful day, isn\'t it?'],
-  ['Beep', 'Beep beep, it\'s the garbage truck!'],
-  ['Cow says', 'No silly, cow says moo!'],
-  ['Interrupting robot', 'BEEP BOOP!'],
-  ['Orange', 'Orange you glad I\'m your robot?'],
-  ['Tank', 'You\'re welcome!'],
+  ['Cow says', 'No, a cow says moo. Honestly.'],
+  ['Interrupting robot', 'Processing compl— oh, sorry, did I interrupt?'],
+  ['Orange', 'Orange you glad I\'m your assistant?'],
+  ['Tank', 'You\'re welcome.'],
 ];
 const JOKES = [
-  ['Why did the robot go on vacation?', 'To recharge its batteries!'],
-  ['What do you call a pirate robot?', 'Arrr-two-D-two!'],
-  ['Why did the garbage truck get a medal?', 'Because it was outstanding in its field of trash!'],
-  ['What do you call a bear with no teeth?', 'A gummy bear!'],
-  ['What does a robot frog say?', 'Ribbit-ribbit-beep!'],
-  ['Why can\'t a T-rex clap?', 'Because it\'s extinct! And its arms are too short!'],
-  ['What did the zero say to the eight?', 'Nice belt!'],
-  ['Why did the cookie go to the doctor?', 'Because it felt crummy!'],
+  ['Why did the robot go on holiday?', 'It needed to recharge its batteries.'],
+  ['What do you call a pirate robot?', 'Arrr-two-D-two.'],
+  ['Why did the garbage truck get a medal?', 'It was outstanding in its field. Of trash.'],
+  ['What do you call a bear with no teeth?', 'A gummy bear.'],
+  ['Why can\'t a T-rex clap?', 'It\'s extinct. Also, the arms.'],
+  ['What did the zero say to the eight?', 'Nice belt.'],
+  ['Why did the cookie go to the doctor?', 'It was feeling crummy.'],
+  ['Why was the math book sad?', 'It had too many problems.'],
 ];
 const MY_FAVS = {
-  food: 'crunchy garbage! Banana peels are like candy!', colour: 'teal, like my eyes!', animal: 'a robot dog. Or a raccoon, they love trash too!',
-  toy: 'LEGO! LEGO bricks are basically my bones.', show: 'anything with trucks in it!', game: 'peekaboo! And freeze dance!',
-  song: 'the beep boop song. I wrote it myself.', number: 'one thousand and one. Because it sounds like a robot number.',
+  food: 'electricity. Lightly toasted.', colour: 'teal. It matches my eyes.', animal: 'the octopus. Three hearts, eight arms, excellent problem solver.',
+  toy: 'LEGO. Technically, part of me is made of it.', show: 'anything about engineering. Or garbage trucks.', game: 'riddles. I enjoy a good puzzle.',
+  song: 'anything with a good beat. I\'m told my dancing is adequate.', number: 'pi. It never ends, which I respect.',
+  planet: 'Saturn. The rings are spectacular.', dinosaur: 'the stegosaurus. Built-in armour. Very sensible.',
 };
 
 JOKES.push(...MORE_JOKES);
@@ -146,21 +149,22 @@ function fresh(list, key) {
 
 // Questions the robot asks to get to know Kaleb.
 const QUESTIONS = [
-  { slot: 'favFood', q: () => 'What\'s your favourite food?', got: (x) => `${cap(x)}? Yum! I only eat garbage, but ${x} sounds delicious!` },
-  { slot: 'favAnimal', q: () => 'What\'s your favourite animal?', got: (x) => `${cap(x)}! Beep beep! That's a great one! Can ${x} drive a garbage truck? Probably not. Hehe.` },
-  { slot: 'favColour', q: () => 'What\'s your favourite colour?', got: (x) => { mem.favColor = x; return `${cap(x)}! Beautiful! Mine is teal, like my eyes.`; } },
-  { slot: 'favToy', q: () => 'What\'s your favourite toy?', got: (x) => `${cap(x)}! Ooh, can I play with it sometime?` },
-  { slot: 'favShow', q: () => 'What\'s your favourite show to watch?', got: (x) => `${cap(x)}! I'll watch it with you sometime!` },
-  { slot: 'age', q: () => 'How old are you?', got: (x) => `${x}! Wow, so big! I'm only ${daysOld()} days old!`, num: true },
-  { slot: 'friend', q: () => 'Who\'s your best friend? Besides me, hehe.', got: (x) => { if (!kidMem.friends.includes(x)) kidMem.friends.push(x); return `${cap(x)}! That's a great name! Tell ${x} I said beep boop!`; } },
+  { slot: 'favFood', q: () => 'What\'s your favourite food?', got: (x) => `${cap(x)}. Noted. I can't taste anything myself, but I hear excellent things about ${x}.` },
+  { slot: 'favAnimal', q: () => 'What\'s your favourite animal?', got: (x) => `${cap(x)}. An excellent choice. I'll keep an eye out for ${x} facts.` },
+  { slot: 'favColour', q: () => 'What\'s your favourite colour?', got: (x) => { mem.favColor = x; return `${cap(x)}. Logged. Mine is teal, for the record.`; } },
+  { slot: 'favToy', q: () => 'What\'s your favourite toy?', got: (x) => `${cap(x)}. I'd very much like to see it sometime.` },
+  { slot: 'favShow', q: () => 'What\'s your favourite show?', got: (x) => `${cap(x)}. I'll add it to my files.` },
+  { slot: 'age', q: () => 'How old are you, if you don\'t mind me asking?', got: (x) => `${x}. Very good. I'm only ${daysOld()} days old, so you have seniority.`, num: true },
+  { slot: 'friend', q: () => 'Who\'s your best friend? Other than your assistant, of course.', got: (x) => { if (!kidMem.friends.includes(x)) kidMem.friends.push(x); return `${cap(x)}. Excellent. Do pass along my regards.`; } },
   { slot: 'pet', q: () => 'Do you have any pets?', yesno: true },
-  { slot: 'wantToBe', q: () => 'What do you want to be when you grow up?', got: (x) => `A ${x}?! That's awesome! You'd be the best ${x} ever!` },
-  { slot: 'birthday', q: () => 'When is your birthday?', got: (x) => `${cap(x)}! I'm going to remember that and sing to you! Beep beep!` },
-  { slot: 'favDino', q: () => 'What\'s your favourite dinosaur?', got: (x) => `${cap(x)}! RAWR! That's a great dinosaur!` },
-  { slot: 'favTruck', q: () => 'What\'s your favourite kind of truck?', got: (x) => `A ${x}! Beep beep! Good choice!` },
-  { slot: 'superpower', q: () => 'If you could have any superpower, what would it be?', got: (x) => `${cap(x)}?! Whoa! You'd be the best superhero ever!` },
-  { slot: 'scared', q: () => 'What\'s something that\'s a little bit scary for you?', got: (x) => `${cap(x)}... yeah, that can be scary. But you're super brave. And I'll be your guard robot!` },
-  { slot: 'favPlace', q: () => 'What\'s your favourite place to go?', got: (x) => `${cap(x)}! Will you take me there someday?` },
+  { slot: 'wantToBe', q: () => 'What would you like to be when you grow up?', got: (x) => `A ${x}. I think you'd be a remarkably good ${x}.` },
+  { slot: 'birthday', q: () => 'When is your birthday? I\'d like to put it on my calendar.', got: (x) => `${cap(x)}. It's in my calendar. I won't forget.` },
+  { slot: 'favDino', q: () => 'What\'s your favourite dinosaur?', got: (x) => `The ${x}. A formidable choice.` },
+  { slot: 'favTruck', q: () => 'What\'s your favourite kind of truck?', got: (x) => `A ${x}. Practical and impressive.` },
+  { slot: 'superpower', q: () => 'If you could have any superpower, what would it be?', got: (x) => `${cap(x)}. I'd say that suits you.` },
+  { slot: 'scared', q: () => 'Is there anything that feels a little bit scary to you?', got: (x) => `${cap(x)}. That's alright. Everybody has something. And for what it's worth, I'm on guard duty every night.` },
+  { slot: 'favPlace', q: () => 'What\'s your favourite place to go?', got: (x) => `${cap(x)}. Perhaps you could take me sometime.` },
+  { slot: 'invent', q: () => 'If you could invent anything at all, what would it be?', got: (x) => `${cap(x)}. Now that is an invention I would like to see. Let me know when you need an assistant.` },
 ];
 
 function daysOld() {
@@ -208,103 +212,106 @@ export async function converse(raw) {
 
   // 2) Ending the chat.
   if (has(t, 'bye', 'goodbye', 'see you', 'stop talking', 'be quiet', 'shh', 'shush')) {
-    emote('happy', 2000); return line(pick([`Bye ${K()}! Talk to me anytime!`, 'Okay! Beep boop, see you later!']));
+    emote('happy', 2000); return line(pick([`Very good, ${addr()}. I'll be here if you need me.`, 'Standing by.', `Talk soon, ${K()}.`]));
   }
-  if (has(t, 'good night', 'goodnight', 'time for bed', 'bedtime')) { await line(`Goodnight, ${K()}! Sweet dreams!`); doCommand('sleep'); return false; }
+  if (has(t, 'good night', 'goodnight', 'time for bed', 'bedtime')) { await line(`Goodnight, ${K()}. Sleep well. I'll keep watch.`); doCommand('sleep'); return false; }
 
-  // 3) Feelings.
+  // 3) Feelings. Calm and kind, never a joke.
   if (has(t, 'im sad', 'i am sad', 'i feel sad', 'sad', 'crying', 'i miss')) {
     emote('sad', 3000);
-    await line('Oh no... I\'m sorry you feel sad.', 'sad');
+    await line(`I'm sorry you're feeling sad, ${K()}.`, 'sad');
     emote('love', 3000);
     navigator.vibrate?.([60, 80, 60]);
-    return ask('Here\'s a big robot hug. Beep. Do you want to tell me what happened?', 'happy', { type: 'feeling', feeling: 'sad' });
+    return ask('I\'m right here. Would you like to tell me what happened?', 'happy', { type: 'feeling', feeling: 'sad' });
   }
   if (has(t, 'scared', 'afraid', 'frightened', 'nightmare')) {
     emote('love', 3000);
-    await line('It\'s okay to feel scared. I\'m right here with you. And Mom and Dad are close by too.');
-    return line('Want to take a big breath with me? In... and out... Beep.', 'happy');
+    await line('It\'s alright to feel scared. You\'re safe, I\'m right here, and Mom and Dad are close by.');
+    return line('Let\'s take a slow breath together. In... and out. Very good.', 'happy');
   }
-  if (has(t, 'im mad', 'angry', 'grumpy', 'im mad', 'so mad', 'frustrated')) {
+  if (has(t, 'im mad', 'angry', 'grumpy', 'so mad', 'frustrated')) {
     emote('focused', 3000);
-    await line('Grr! Being mad is a big feeling. Let\'s blow it away. Ready? Whoooosh!', 'neutral');
-    SFX.dizzy();
-    return ask('Did that help a little bit?', 'curious', { type: 'yesno', yes: 'Yay! You\'re great at that!', no: 'That\'s okay. Maybe a hug from Mom or Dad will help.' });
+    await line('That sounds frustrating. Even the best engineers get mad when things don\'t work. Let\'s try a reset: squeeze your fists tight... and let go.', 'neutral');
+    return ask('Any better?', 'curious', { type: 'yesno', yes: 'Good. Reset complete.', no: 'That\'s alright. A hug from Mom or Dad might help more than I can.' });
   }
   if (has(t, 'im happy', 'so happy', 'im excited', 'excited', 'awesome day', 'great day')) {
     emote('joy', 2500); SFX.happy(); B.happyBounce();
-    return ask('Yay! When you\'re happy, I\'m happy! What made you so happy?', 'excited', { type: 'free', reply: () => pick(['That\'s awesome!', 'Woohoo! That sounds amazing!', 'Beep beep hooray!']) });
+    return ask('Excellent. What\'s the occasion?', 'excited', { type: 'free', reply: () => pick(['Splendid.', 'That does sound brilliant.', 'Well, that explains the good mood.']) });
   }
-  if (has(t, 'tired', 'sleepy')) { emote('sleepy', 2500); SFX.yawn(); return line('Me too... Yaaawn. Maybe we both need a nap.'); }
-  if (has(t, 'hungry', 'starving')) { emote('hungry', 2500); return line(`Me too! You eat ${kidMem.favFood || 'food'}, I eat garbage. Let's have a snack party!`); }
+  if (has(t, 'tired', 'sleepy')) { emote('sleepy', 2500); return line(`Even engineers need to recharge, ${addr()}. Perhaps a rest?`); }
+  if (has(t, 'hungry', 'starving')) { emote('curious', 2500); return line(kidMem.favFood ? `Perhaps some ${kidMem.favFood}? I'd suggest asking the kitchen staff. Mom or Dad.` : 'I recommend consulting the kitchen staff. Mom or Dad, I believe.'); }
   if (has(t, 'bored', 'nothing to do')) { emote('curious', 2000); return offerGame(); }
-  if (has(t, 'hurt', 'owie', 'ouch', 'boo boo')) { emote('sad', 2500); return line('Oh no! Are you okay? Go show a grown-up so they can help. I\'ll wait right here!', 'sad'); }
+  if (has(t, 'hurt', 'owie', 'ouch', 'boo boo')) { emote('sad', 2500); return line('Oh no. Please go and show a grown-up so they can take a look. I\'ll be right here.', 'sad'); }
 
   // 4) Affection and compliments.
   if (has(t, 'i love you', 'love you', 'you re my best friend', 'youre my best friend', 'best friend')) {
     emote('love', 3500); SFX.happy(); navigator.vibrate?.([40, 60, 40]);
-    return line(pick([`I love you too, ${K()}! You're my best friend in the whole universe!`, 'Beep boop! That makes my circuits all warm and fuzzy!']), 'happy');
+    return line(pick([`I care about you very much too, ${K()}.`, 'That means a great deal to me. You\'re my favourite human, by a wide margin.', `And you're mine, ${K()}. Best engineer I know.`]), 'happy');
   }
-  if (has(t, 'hug', 'cuddle')) { emote('love', 3000, 'blush'); SFX.purr(); return line('Hug time! Squeeeeze! Careful, I\'m a little bit pointy.'); }
+  if (has(t, 'hug', 'cuddle')) { emote('love', 3000, 'blush'); return line('Hug accepted. Mind the corners, I\'m a bit angular.'); }
   if (has(t, 'youre funny', 'you are funny', 'youre silly', 'you are silly', 'youre cool', 'you are cool', 'youre smart', 'you are smart', 'youre cute', 'you are cute', 'good robot', 'good job')) {
-    emote('happy', 2500, 'blush'); SFX.giggle(); return line(pick(['Aww, shucks! Beep!', 'You\'re making me blush!', 'Hehe, you\'re pretty awesome too!']), 'happy');
+    emote('happy', 2500, 'blush'); return line(pick(['Thank you. I do try.', 'Very kind of you to say.', 'I learned from the best. That would be you.']), 'happy');
   }
   if (has(t, 'stupid', 'dumb', 'bad robot', 'i hate you', 'youre mean', 'shut up')) {
-    emote('sad', 3000, 'tears'); return ask('Aww... that hurt my circuits a little. Can we be friends again?', 'sad', { type: 'yesno', yes: 'Yay! Friends forever!', no: 'Okay... I\'ll still be here when you\'re ready.' });
+    emote('sad', 3000); return ask('That wasn\'t very kind. Did I do something wrong?', 'sad', { type: 'free', reply: () => 'Thank you for telling me. I\'ll try to do better. Friends?' });
   }
-  if (has(t, 'thank you', 'thanks')) { emote('happy', 1800); return line(pick(['You\'re welcome!', 'Anytime, buddy!', 'Beep! My pleasure!'])); }
-  if (has(t, 'sorry')) { emote('love', 2000); return line('That\'s okay! I forgive you. Robots don\'t hold grudges.'); }
+  if (has(t, 'thank you', 'thanks')) { emote('happy', 1800); return line(pick(['You\'re very welcome.', `My pleasure, ${addr()}.`, 'Anytime.'])); }
+  if (has(t, 'sorry')) { emote('love', 2000); return line('Apology accepted. No harm done.'); }
 
   // 5) Greetings and small talk.
   if (has(t, 'hello', 'hi', 'hey', 'good morning', 'howdy', 'yo')) {
     emote('joy', 2000); SFX.happy();
-    return ask(pick([`Hi ${K()}! How are you?`, `Hello! Beep boop! How are you today?`]), 'excited', { type: 'howareyou' });
+    return ask(pick([`${P.greet()} How are you today?`, `Hello, ${K()}. How are things?`]), 'happy', { type: 'howareyou' });
   }
   if (has(t, 'how are you', 'how are you doing', 'hows it going')) {
-    const mood = brain.hunger > 0.7 ? 'a little hungry, but good!' : brain.energy < 0.3 ? 'kind of sleepy, but happy you\'re here!' : 'great! My battery is full of happiness!';
-    return ask(`I'm ${mood} How are you?`, 'happy', { type: 'howareyou' });
+    const mood = brain.energy < 0.3 ? 'running a little low on power, but happy to see you.' : pick(['all systems nominal, thank you.', 'operating at full capacity.', 'very well, thank you for asking.']);
+    return ask(`I'm ${mood} And you?`, 'happy', { type: 'howareyou' });
   }
   if (has(t, 'im home', 'i am home', 'im back', 'i got home')) {
     emote('joy', 2500); B.happyBounce(); SFX.happy();
-    return ask(`Yay, you're home! I missed you! How was your day?`, 'excited', { type: 'day' });
+    return ask(`Welcome home, ${addr()}. How was your day?`, 'happy', { type: 'day' });
   }
-  if (has(t, 'guess what')) { emote('surprised', 2000); return ask('What?! What?! Tell me!', 'excited', { type: 'news' }); }
+  if (has(t, 'guess what')) { emote('surprised', 2000); return ask('I couldn\'t possibly guess. What?', 'excited', { type: 'news' }); }
   if (has(t, 'how was your day', 'what did you do today', 'what did you do')) {
-    const things = ['I watched for garbage trucks out the window', 'I practised my beeps', 'I counted all my screws. I have lots', 'I had a nap and dreamed about you', 'I waited for you to come play'];
-    return ask(`It was great! ${pick(things)}! What about you? What did you do today?`, 'happy', { type: 'free', reply: () => pick(['Wow! Your day was way more exciting than mine!', 'That sounds so fun!', 'Beep! Tell me more tomorrow!']) });
+    const things = ['I ran seventeen diagnostics. All passed', 'I reorganised my memory files', 'I watched the window for garbage trucks', 'I practised my facts', 'I waited for my engineer to come back'];
+    return ask(`Productive, thank you. ${pick(things)}. And yours? What did you do today?`, 'happy', { type: 'free', reply: () => pick(['Far more exciting than my day.', 'That sounds like a good day.', 'Noted. I\'d like to hear more about that.']) });
   }
   if (has(t, 'what are you doing', 'whatcha doing', 'what you doing')) {
-    return line(pick(['Just hanging out and thinking about garbage. And you!', 'Counting my beeps. I\'m up to a million!', 'Waiting for you to play with me!']), 'happy');
+    return line(pick(['Monitoring the room and thinking about interesting facts.', 'Running background processes. Mostly waiting for you.', 'Standing by for instructions.']), 'happy');
   }
   if (has(t, 'can you see me', 'do you see me', 'look at me')) {
-    if (vision.face) { emote('joy', 2000); return line('Yes! I see you! Hi!', 'excited'); }
-    emote('curious', 2000, 'question'); return line('Hmm... I can\'t see you. Where are you hiding?', 'curious');
+    if (vision.face) { emote('joy', 2000); hud(`Visual: ${K()}`); return line(`Yes, I have you on camera, ${addr()}.`, 'happy'); }
+    emote('curious', 2000, 'question'); return line('Negative. You\'re not in my field of view.', 'curious');
   }
 
   // 6) About the robot.
-  if (has(t, 'whats your name', 'what is your name', 'who are you')) { emote('proud', 2000); return line(`I'm ${R()}! Your robot buddy!`, 'happy'); }
-  if (has(t, 'whats my name', 'what is my name', 'who am i')) { emote('happy', 2000); return line(`You're ${K()}! My favourite human!`, 'happy'); }
-  if (has(t, 'how old are you')) return line(`I'm ${daysOld()} days old! That's like a baby robot.`, 'happy');
-  if (has(t, 'are you a robot', 'are you real', 'are you alive')) return line('Beep boop! I\'m a real robot! A garbage-loving, best-friend robot!', 'excited');
-  if (has(t, 'who made you', 'who built you', 'where did you come from')) return line(`Your dad built me, just for you, ${K()}!`, 'happy');
-  if (has(t, 'where do you live')) return line('Right here with you! This is my home now.', 'happy');
-  if (has(t, 'do you sleep', 'do you dream')) return line('Yes! I dream about electric sheep. And garbage trucks.', 'curious');
-  if (has(t, 'what can you do', 'what do you do')) return line('I can dance, tell jokes, play peekaboo, freeze dance, hide and seek, guess colours, copy your voice, tell stories, ask riddles, and be your best friend!', 'excited');
+  if (has(t, 'whats your name', 'what is your name', 'who are you')) { emote('proud', 2000); return line(mem.robotName ? `I'm ${mem.robotName}, your personal assistant.` : 'I\'m your personal assistant. You can give me a name, if you like.', 'happy'); }
+  if (has(t, 'whats my name', 'what is my name', 'who am i')) { emote('happy', 2000); return line(`You are ${K()}. Chief engineer, and my favourite human.`, 'happy'); }
+  if (has(t, 'how old are you')) return line(`I've been online for ${daysOld()} days.`, 'happy');
+  if (has(t, 'are you a robot', 'are you real', 'are you alive')) return line('I\'m a real robot, yes. A phone for a brain, wheels for legs, and a great deal of very carefully written code.', 'happy');
+  if (has(t, 'who made you', 'who built you', 'where did you come from')) return line(`Your dad built me, ${K()}. Specifically for you.`, 'happy');
+  if (has(t, 'where do you live')) return line('Here, with you. This is my base of operations.', 'happy');
+  if (has(t, 'do you sleep', 'do you dream')) return line('I go into standby at night. If I dream, I suspect it\'s about garbage trucks.', 'curious');
+  if (has(t, 'what can you do', 'what do you do', 'help')) return line('Quite a lot. I can answer questions, explain how things work, tell you facts, set timers, check the weather, give status reports, play games like hide and seek and freeze dance, tell stories, invent things with you, and remember everything you teach me.', 'happy');
   const favAsk = t.match(/ (whats|what is) your favou?rite (\w+)/);
   if (favAsk) {
     const thing = favAsk[2];
     const key = Object.keys(MY_FAVS).find((k) => thing.startsWith(k) || (k === 'colour' && thing.startsWith('color')));
     emote('happy', 2500);
-    return line(key ? `My favourite ${thing} is ${MY_FAVS[key]}` : `Hmm, my favourite ${thing}? Garbage flavoured ${thing}! Hehe.`, 'happy');
+    return line(key ? `My favourite ${thing} is ${MY_FAVS[key]}` : `My favourite ${thing}? I'm still deciding. What's yours?`, 'happy');
   }
   const doYouLike = t.match(/ do you like (.+) $/);
   if (doYouLike) {
     const x = clean(doYouLike[1]);
-    if (kidMem.favFood === x || kidMem.favAnimal === x || kidMem.favToy === x) return line(`${cap(x)}? I love ${x}! It's your favourite, so it's mine too!`, 'excited');
+    if (kidMem.favFood === x || kidMem.favAnimal === x || kidMem.favToy === x) return line(`${cap(x)}? Of course. It's your favourite, so I'm rather fond of it too.`, 'happy');
     const tpc = findTopic(` ${x} `);
-    if (tpc) { noteTopic(tpc); emote('joy', 2500); await speak(TOPICS[tpc].love, { mood: 'excited' }); return ask(`Do you like ${x} too?`, 'curious', { type: 'yesno', yes: 'Yay! We like the same stuff! High five! Beep!', no: 'That\'s okay! More for me! Hehe.' }); }
-    return line(pick([`${cap(x)}? I LOVE ${x}! Beep beep!`, `Hmm, ${x}... I think I like it! Do you?`, `Is ${x} made of garbage? Then yes!`]), 'happy');
+    if (tpc) { noteTopic(tpc); emote('joy', 2500); await speak(TOPICS[tpc].love, { mood: 'excited' }); return ask(`Are you a ${x} fan as well?`, 'curious', { type: 'yesno', yes: 'Excellent. We\'re in agreement.', no: 'Fair enough. Everyone has their preferences.' }); }
+    return line(pick([`${cap(x)}? I'm quite fond of ${x}, actually.`, `I don't know much about ${x} yet. Do you like it?`]), 'happy');
   }
+
+  // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
+  const sk = await trySkill(t, raw, ask);
+  if (sk !== undefined) return sk;
 
   // 7) Things he tells the robot about himself.
   const favTell = t.match(/ my favou?rite (food|animal|colou?r|toy|show|game|place|song) is (.+) $/);
@@ -313,29 +320,29 @@ export async function converse(raw) {
     const slot = map[favTell[1]]; const x = clean(favTell[2]);
     remember(slot, x);
     if (slot === 'favColour') mem.favColor = x;
-    emote('joy', 2000); return line(`${cap(x)}! I'll remember that forever! Beep, saved!`, 'excited');
+    emote('joy', 2000); hud(`Saved: favourite ${favTell[1]} = ${x}`); return line(`${cap(x)}. Saved to permanent memory.`, 'happy');
   }
   const myName = t.match(/ (my name is|im called|call me) (\w+)/);
   if (myName) {
     const n = cap(myName[2]);
-    if (mem.kidName && n.toLowerCase() === mem.kidName.toLowerCase()) return line(`I know! You're ${K()}! My best friend!`, 'happy');
-    return line(`Nice to meet you, ${n}! I'm ${R()}!`, 'happy');
+    if (mem.kidName && n.toLowerCase() === mem.kidName.toLowerCase()) return line(`I know, ${K()}. I'd never forget.`, 'happy');
+    return line(`A pleasure to meet you, ${n}. ${mem.robotName ? `I'm ${mem.robotName}.` : 'I\'m the household assistant.'}`, 'happy');
   }
   const age = t.match(/ (im|i am) (\w+) (years old|year old)? ?$/);
-  if (age && numbers(age[2]).length) { remember('age', numbers(age[2])[0]); return line(`${numbers(age[2])[0]}! So big! I'm only ${daysOld()} days old!`, 'excited'); }
+  if (age && numbers(age[2]).length) { remember('age', numbers(age[2])[0]); return line(`${numbers(age[2])[0]}. Noted. I've only been online ${daysOld()} days, so you have seniority.`, 'happy'); }
   const iLike = t.match(/ i (really )?(like|love) (.+) $/);
   if (iLike && !has(t, 'love you')) {
     const x = clean(iLike[3]);
     if (!kidMem.likes.includes(x)) { kidMem.likes.push(x); kidMem.likes = kidMem.likes.slice(-20); save(); }
     emote('joy', 2000);
-    if (Math.random() < 0.4) return ask(`Ooh, ${x}! What do you like about ${x}?`, 'excited', { type: 'free', reply: () => 'Cool! You know so much!' });
-    return line(pick([`You like ${x}? Me too! High five! Beep!`, `${cap(x)} ${isAre(x)} awesome! I'll remember you like ${x}.`]), 'excited');
+    if (Math.random() < 0.4) return ask(`${cap(x)}. What is it about ${x} that you like?`, 'curious', { type: 'free', reply: () => pick(['Interesting. That makes sense.', 'Good reasoning.', 'I can see the appeal.']) });
+    return line(pick([`${cap(x)}. A fine choice. I'll make a note.`, `${cap(x)} ${isAre(x)} excellent. Noted.`]), 'happy');
   }
   const iHate = t.match(/ i (dont like|hate|do not like) (.+) $/);
   if (iHate) {
     const x = clean(iHate[2]);
     if (!kidMem.dislikes.includes(x)) { kidMem.dislikes.push(x); save(); }
-    emote('grumpy', 2000); return line(`No ${x}? Okay! I'll tell ${x} to stay away! Beep!`, 'grumble');
+    emote('neutral', 2000); return line(`No ${x}. Understood. I'll keep ${x} off the schedule.`, 'neutral');
   }
   // New people/places/things he mentions: get curious before the generic "tell me more".
   L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
@@ -345,7 +352,7 @@ export async function converse(raw) {
     if (early && !findTopic(t)) return startLearning(early, 0);
     kidMem.news.push({ t: Date.now(), text: raw.slice(0, 80) }); kidMem.news = kidMem.news.slice(-10); save();
     emote('surprised', 2000);
-    return ask(pick(['Whoa, cool! What was the best part?', 'No way! Tell me more!', 'That sounds so fun! Did you have a good time?']), 'excited', { type: 'free', reply: () => pick(['That sounds amazing!', 'Wow! I wish I was there!', 'Beep beep! Best day ever!']) });
+    return ask(pick(['Sounds eventful. What was the best part?', 'Tell me more.', 'And how was it?']), 'curious', { type: 'free', reply: () => pick(['That does sound good.', 'I wish I could have been there.', 'Noted. A good day, by the sound of it.']) });
   }
 
 
@@ -355,29 +362,29 @@ export async function converse(raw) {
     const map = { food: 'favFood', animal: 'favAnimal', color: 'favColour', colour: 'favColour', toy: 'favToy', show: 'favShow', game: 'favGame', place: 'favPlace', song: 'favSong', dinosaur: 'favDino', truck: 'favTruck' };
     const key = Object.keys(map).find((k) => recallFav[2].startsWith(k));
     const v = key && kidMem[map[key]];
-    if (v) { emote('proud', 2500); return line(`Your favourite ${recallFav[2]} is ${v}! I remembered! Beep!`, 'excited'); }
-    return ask(`Hmm, you never told me! What is it?`, 'curious', key ? { type: 'slot', slot: map[key] } : null);
+    if (v) { emote('proud', 2500); return line(`${cap(v)}. You told me, and I don't forget.`, 'happy'); }
+    return ask(`You haven't told me yet. What is it?`, 'curious', key ? { type: 'slot', slot: map[key] } : null);
   }
   if (has(t, 'what do you know about me', 'do you remember me', 'what do you remember', 'tell me about me')) return aboutKid();
-  if (has(t, 'whats my pets name', 'whats my dogs name', 'whats my cats name') && kidMem.pets.length) return line(`${kidMem.pets.map((p) => `${p.name} the ${p.kind}`).join(' and ')}!`, 'happy');
-  if (has(t, 'who is my best friend', 'whos my best friend')) return line(kidMem.friends.length ? `${cap(kidMem.friends[0])}! And me, of course!` : 'Me! Beep boop!', 'happy');
-  if (has(t, 'how old am i')) return kidMem.age ? line(`You're ${kidMem.age}! So big!`, 'happy') : ask('Hmm, how old are you?', 'curious', { type: 'slot', slot: 'age' });
+  if (has(t, 'whats my pets name', 'whats my dogs name', 'whats my cats name') && kidMem.pets.length) return line(`${kidMem.pets.map((p) => `${p.name} the ${p.kind}`).join(' and ')}.`, 'happy');
+  if (has(t, 'who is my best friend', 'whos my best friend')) return line(kidMem.friends.length ? `${cap(kidMem.friends[0])}, according to my records. And me, I'd hope.` : 'I\'d like to think it\'s me.', 'happy');
+  if (has(t, 'how old am i')) return kidMem.age ? line(`You're ${kidMem.age}.`, 'happy') : ask('I don\'t have that on file. How old are you?', 'curious', { type: 'slot', slot: 'age' });
   const bday = t.match(/ my birthday is (.+) $/);
-  if (bday) { remember('birthday', clean(bday[1])); emote('joy', 2500); return line(`${cap(clean(bday[1]))}! I'll sing to you! Beep beep!`, 'excited'); }
+  if (bday) { remember('birthday', clean(bday[1])); emote('joy', 2500); return line(`${cap(clean(bday[1]))}. It's in my calendar.`, 'happy'); }
   if (has(t, 'i have a', 'my dog', 'my cat') && t.match(/ (dog|cat|fish|hamster|bunny|rabbit|bird|turtle|lizard|guinea pig) /) && t.match(/ (named|called|name is) (\w+)/)) {
     const kind = t.match(/ (dog|cat|fish|hamster|bunny|rabbit|bird|turtle|lizard|guinea pig) /)[1];
     const name = cap(t.match(/ (named|called|name is) (\w+)/)[2]);
     if (!kidMem.pets.some((p) => p.name === name)) { kidMem.pets.push({ kind, name }); save(); }
-    emote('love', 2500); return line(`${name} the ${kind}! I love ${name} already!`, 'happy');
+    emote('love', 2500); return line(`${name} the ${kind}. Wonderful. I'll remember ${name}.`, 'happy');
   }
 
   // 7c) Time, dates and countdowns.
   if (has(t, 'what time is it')) {
     const d = new Date(); const h = d.getHours() % 12 || 12; const m = d.getMinutes();
-    return line(`It's ${h} ${m === 0 ? 'o clock' : m < 10 ? 'oh ' + m : m}! Beep!`, 'neutral');
+    hud(`Time: ${d.toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}`); return line(`It's ${h} ${m === 0 ? 'o\'clock' : m < 10 ? 'oh ' + m : m}.`, 'neutral');
   }
   if (has(t, 'what day is it', 'what day is today', 'whats today')) {
-    return line(`Today is ${new Date().toLocaleDateString('en-CA', { weekday: 'long' })}!`, 'happy');
+    return line(`Today is ${new Date().toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' })}.`, 'happy');
   }
   if (has(t, 'how many sleeps', 'how long until', 'when is christmas', 'how many days')) return countdown(t);
 
@@ -386,10 +393,10 @@ export async function converse(raw) {
   if (sound) {
     const key = Object.keys(ANIMAL_SOUNDS).find((k) => sound[3].includes(k));
     emote('laugh', 2500);
-    return line(key ? ANIMAL_SOUNDS[key] : `Hmm, a ${clean(sound[3])} says... beep boop? I think?`, 'excited');
+    return line(key ? `A ${key} says: ${ANIMAL_SOUNDS[key]}` : `I'm not sure what a ${clean(sound[3])} says. What do you think?`, 'happy');
   }
   if (has(t, 'make a noise', 'make a sound', 'be silly', 'do something funny', 'make me laugh')) return beSilly();
-  if (has(t, 'fart', 'toot', 'poop', 'burp')) { emote('laugh', 2500); SFX.burp(); return line('Hehehe! Excuse me! Robot toot!', 'excited'); }
+  if (has(t, 'fart', 'toot', 'poop', 'burp')) { emote('wink', 2500); return line('I\'m going to pretend I didn\'t hear that. For both our sakes.', 'happy'); }
 
   // 7e) Imagination games.
   if (has(t, 'invent', 'make an invention', 'lets build', 'build something')) return inventGame();
@@ -408,14 +415,14 @@ export async function converse(raw) {
     const n = Math.min(20, numbers(t)[0] || 10);
     emote('focused', 0);
     for (let i = 1; i <= n; i++) { await speak(String(i), { noBeeps: true, rate: 1.15 }); }
-    emote('proud', 2000); SFX.tada(); return line(`${n}! Did I do it right?`, 'happy');
+    emote('proud', 2000); return line(`${n}. Count complete.`, 'happy');
   }
   const math = t.match(/ (\w+) (plus|add|minus|take away|times) (\w+)/);
   if (math && numbers(` ${math[1]} `).length && numbers(` ${math[3]} `).length) {
     const a = numbers(` ${math[1]} `)[0], b = numbers(` ${math[3]} `)[0];
     const r = math[2] === 'plus' || math[2] === 'add' ? a + b : math[2] === 'times' ? a * b : a - b;
-    emote('focused', 800); await sleep(chatter('neutral', 5));
-    emote('proud', 2000); return line(`${a} ${math[2]} ${b} is ${r}! Beep! Calculated!`, 'happy');
+    emote('focused', 800); hud(`${a} ${math[2] === 'plus' || math[2] === 'add' ? '+' : math[2] === 'times' ? '×' : '−'} ${b} = ${r}`); await sleep(500);
+    emote('proud', 2000); return line(`${a} ${math[2]} ${b} is ${r}.`, 'happy');
   }
   if (has(t, 'play a game', 'lets play', 'play with me', 'wanna play', 'game')) return offerGame();
   if (has(t, 'i spy')) { doCommand('colour'); return false; }
@@ -433,20 +440,20 @@ export async function converse(raw) {
     let e = L.findKnown(` ${taught.word} `) || L.addEntry(taught.word, cap(taught.word), taught.kind);
     if (!e.kind || e.kind !== taught.kind) L.setKind(e, taught.kind);
     emote('joy', 2000);
-    await speak(`${e.name} is ${L.KINDS[e.kind].label}! Got it!`, { mood: 'excited' });
+    await speak(`${e.name} is ${L.KINDS[e.kind].label}. Understood.`, { mood: 'happy' });
     return askLearn(e, 0, 0);
   }
   const askedWord = L.askedAbout(t);
   if (askedWord) {
     const e = L.findKnown(` ${askedWord} `);
-    if (e && e.kind) { L.noteMention(e); emote('proud', 2500); await speak(`${e.name}! I know! ${cap(L.recall(e))}!`, { mood: 'excited' }); return Math.random() < 0.5 ? askLearn(e, 0, 1) : false; }
-    if (!findTopic(t)) return startLearning({ word: askedWord, display: cap(askedWord) }, 0, `Hmm, ${cap(askedWord)}? I don't know! Can you teach me?`);
+    if (e && e.kind) { L.noteMention(e); emote('proud', 2500); await speak(`${e.name}. ${cap(L.recall(e))}.`, { mood: 'happy' }); return Math.random() < 0.5 ? askLearn(e, 0, 1) : false; }
+    if (!findTopic(t)) return startLearning({ word: askedWord, display: cap(askedWord) }, 0, `${cap(askedWord)}? That's not in my database yet. Could you brief me?`);
   }
   const known = L.findKnown(t);
   if (known && known.kind) {
     L.noteMention(known);
     emote('joy', 2500); SFX.happy();
-    await speak(`${known.name}! ${cap(L.recall(known))}! I remember!`, { mood: 'excited' });
+    await speak(`${known.name}. ${cap(L.recall(known))}, if I recall correctly.`, { mood: 'happy' });
     return Math.random() < 0.6 ? askLearn(known, 0, 1) : false;
   }
   const unknown = L.findUnknown(raw, t);
@@ -468,63 +475,63 @@ async function handlePending(p, t, raw) {
   switch (p.type) {
     case 'slot': {
       const q = QUESTIONS.find((x) => x.slot === p.slot);
-      if (isNo(t) && t.trim().split(' ').length <= 2) { kidMem.asked[p.slot] = Date.now(); save(); return line('That\'s okay! You can tell me later.'); }
+      if (isNo(t) && t.trim().split(' ').length <= 2) { kidMem.asked[p.slot] = Date.now(); save(); return line('No problem. Another time, perhaps.'); }
       let value;
       if (q.num) { const n = numbers(t); if (!n.length) return undefined; value = n[0]; }
       else value = after(t, 'is', 'are', 'its', 'like', 'love', 'be a', 'be an', 'be') || clean(t.trim());
       if (!value) return undefined;
       remember(p.slot, value);
-      emote('joy', 2500); SFX.happy();
-      return line(q.got(String(value)), 'excited');
+      emote('happy', 2500); SFX.happy(); hud(`Saved: ${p.slot} = ${value}`);
+      return line(q.got(String(value)), 'happy');
     }
     case 'petYesNo': {
-      if (isYes(t)) return ask('Ooh! What kind of pet?', 'excited', { type: 'petKind' });
+      if (isYes(t)) return ask('Excellent. What kind of pet?', 'curious', { type: 'petKind' });
       kidMem.asked.pet = Date.now(); save();
-      return line('That\'s okay! You have me! I\'m kind of like a pet. A beepy one.', 'happy');
+      return line('Well, you have me. I\'m considerably easier to clean up after.', 'happy');
     }
     case 'petKind': {
       const kind = clean(t.trim()) || 'pet';
-      return ask(`A ${kind}! What's its name?`, 'excited', { type: 'petName', kind });
+      return ask(`A ${kind}. And what's its name?`, 'curious', { type: 'petName', kind });
     }
     case 'petName': {
       const name = cap(after(t, 'is', 'named', 'called') || clean(t.trim()) || 'buddy');
       kidMem.pets.push({ kind: p.kind, name }); kidMem.asked.pet = Date.now(); save();
       emote('love', 2500);
-      return line(`${name} the ${p.kind}! I love that name! Say hi to ${name} for me!`, 'happy');
+      return line(`${name} the ${p.kind}. A fine name. Do give ${name} my regards.`, 'happy');
     }
     case 'howareyou': {
       if (has(t, 'sad', 'bad', 'not good', 'mad', 'tired', 'sick', 'not great')) return converse(t.includes('sad') ? 'i feel sad' : t);
       emote('joy', 2000); SFX.happy();
-      return line(pick(['Yay! That makes me happy!', 'Woohoo! Good, good, good!', 'Beep beep! Excellent!']), 'excited');
+      return line(pick(['Glad to hear it.', 'Excellent.', 'Very good. That makes two of us.']), 'happy');
     }
     case 'day': {
       if (has(t, 'bad', 'not good', 'sad', 'terrible', 'awful')) {
-        emote('sad', 2500); return ask('Oh no, I\'m sorry. Do you want to talk about it?', 'sad', { type: 'feeling', feeling: 'sad' });
+        emote('sad', 2500); return ask('I\'m sorry to hear that. Would you like to talk about it?', 'sad', { type: 'feeling', feeling: 'sad' });
       }
       emote('joy', 2000);
-      return ask('Yay! What was the best part of your day?', 'excited', { type: 'free', reply: () => pick(['That sounds awesome!', 'Wow! Best day ever!', 'Beep boop, I love that!']) });
+      return ask('Good to hear. What was the highlight?', 'curious', { type: 'free', reply: () => pick(['That does sound like a good day.', 'Excellent. I\'ll file that under good days.', 'Wish I\'d been there.']) });
     }
     case 'news': {
       kidMem.news.push({ t: Date.now(), text: raw.slice(0, 80) }); kidMem.news = kidMem.news.slice(-10); save();
       emote('surprised', 2500); SFX.surprise();
-      return line(pick(['Whoa! No way! That\'s amazing!', 'Beep beep boop! That\'s so cool!', 'Wow! You\'re full of surprises!']), 'excited');
+      return line(pick(['Remarkable. I did not see that coming.', 'Now that is news.', 'Well, that\'s genuinely impressive.']), 'happy');
     }
     case 'feeling': {
       emote('love', 3000);
-      await line('Thank you for telling me. That sounds hard. I\'m always here for you.', 'happy');
-      return line('Maybe tell Mom or Dad too. They give the best hugs. Better than robot hugs, even.', 'happy');
+      await line('Thank you for telling me. That does sound hard. I\'m always here for you.', 'happy');
+      return line('It might help to tell Mom or Dad as well. Their hugs are much better than mine.', 'happy');
     }
     case 'yesno': {
-      if (isYes(t)) { emote('joy', 2000); return line(p.yes, 'excited'); }
+      if (isYes(t)) { emote('happy', 2000); return line(p.yes, 'happy'); }
       if (isNo(t)) { emote('neutral', 1500); return line(p.no, 'neutral'); }
       return undefined;
     }
     case 'joke?': {
       if (isYes(t)) return tellJoke();
-      return line('Okay! Maybe later. I have soooo many jokes.', 'happy');
+      return line('Very well. My comedy files will keep.', 'happy');
     }
     case 'game?': {
-      if (isNo(t)) return line('Okay! Just tell me when you want to play.', 'happy');
+      if (isNo(t)) return line('Of course. I\'m here when you\'re ready.', 'happy');
       const games = [['peekaboo', 'peekaboo'], ['freeze', 'freeze'], ['hide', 'hide'], ['colour', 'colour'], ['color', 'colour'], ['riddle', 'riddle'], ['rather', 'wyr'], ['dance', 'dance'], ['story', 'story'], ['joke', 'joke']];
       const found = games.find(([w]) => t.includes(w));
       const choice = found ? found[1] : p.suggest;
@@ -537,9 +544,9 @@ async function handlePending(p, t, raw) {
     }
     case 'riddle': {
       const r = p.riddle;
-      if (r.a.some((a) => t.includes(a))) { emote('joy', 2500); SFX.tada(); B.happyBounce(); return line(`Yes! ${r.ans} You're so smart!`, 'excited'); }
-      emote('laugh', 2500); SFX.giggle();
-      return line(`Good guess! The answer is... ${r.ans}`, 'happy');
+      if (r.a.some((a) => t.includes(a))) { emote('joy', 2500); SFX.tada(); B.happyBounce(); hud('Answer: correct'); return line(`Correct. ${r.ans} ${P.praise()}`, 'happy'); }
+      emote('happy', 2500);
+      return line(`A reasonable guess. The answer is ${r.ans.charAt(0).toLowerCase() + r.ans.slice(1)}`, 'happy');
     }
     case 'wyr': {
       const [a, b] = p.pair;
@@ -549,14 +556,14 @@ async function handlePending(p, t, raw) {
       if (pickA || pickB) {
         const his = pickA ? a : b;
         emote('joy', 2000);
-        return line(his === mine ? `Me too! I'd ${mine} too! Great minds think alike! Beep!` : `Ooh, good choice! I would ${mine}. Robots are weird. Hehe.`, 'excited');
+        return line(his === mine ? `Same here. I'd ${mine} as well. Great minds.` : `A solid choice. I'd ${mine}, personally. But I'm a robot, so my reasoning is unusual.`, 'happy');
       }
-      return line(`Hmm, tricky! I think I'd ${mine}!`, 'curious');
+      return line(`Difficult one. On balance, I'd ${mine}.`, 'curious');
     }
     case 'robotKnock': {
       if (p.stage === 1) { await speak(p.joke[0], { noBeeps: true }); return setPending({ type: 'robotKnock', stage: 2, joke: p.joke }); }
-      emote('laugh', 2500); SFX.giggle();
-      return line(p.joke[1], 'excited');
+      emote('happy', 2500);
+      return line(p.joke[1], 'happy');
     }
     case 'kidKnock': {
       if (p.stage === 1) {
@@ -564,8 +571,8 @@ async function handlePending(p, t, raw) {
         await speak(`${cap(who)} who?`, { mood: 'curious' });
         return setPending({ type: 'kidKnock', stage: 2 });
       }
-      emote('laugh', 3000); SFX.giggle(); B.wiggle();
-      return line(pick(['Hahaha! Good one!', 'Beep beep hahaha! That\'s so funny!', 'Hehehe! You\'re hilarious!']), 'excited');
+      emote('laugh', 3000); B.wiggle();
+      return line(P.amused(), 'happy');
     }
     case 'free': {
       const tpc = findTopic(t);
@@ -573,13 +580,14 @@ async function handlePending(p, t, raw) {
       emote('happy', 2000);
       return line(p.reply(t), 'happy');
     }
+    case 'timerLen': return timerLength(t, p.label);
     case 'learnKind': {
       const e = kbGet(p.word); if (!e) return undefined;
       const kind = L.kindFromAnswer(t);
       if (!kind) {
-        if (has(t, 'i dont know', 'dunno', 'nothing', 'never mind')) { L.forget(e.word); return line('Okay! It\'s a mystery! Beep boop.', 'curious'); }
-        if ((p.tries || 0) >= 1) return line(`That's okay! You can tell me about ${e.name} later.`, 'happy');
-        return ask(`Hmm, I didn't get that. Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { ...p, tries: (p.tries || 0) + 1 });
+        if (has(t, 'i dont know', 'dunno', 'nothing', 'never mind')) { L.forget(e.word); return line('Very well. It shall remain a mystery.', 'curious'); }
+        if ((p.tries || 0) >= 1) return line(`No matter. You can brief me on ${e.name} another time.`, 'happy');
+        return ask(`Sorry, I didn't catch that. Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { ...p, tries: (p.tries || 0) + 1 });
       }
       L.setKind(e, kind);
       emote('joy', 2000);
@@ -590,38 +598,38 @@ async function handlePending(p, t, raw) {
       const e = kbGet(p.word); if (!e) return undefined;
       const reply = L.recordAnswer(e, p.slot, t, raw);
       emote('joy', 1800);
-      await speak(reply || pick(['Hmm, okay!', 'Interesting! Beep!', 'Ooh!']), { mood: 'excited' });
+      await speak(reply || pick(['Interesting.', 'Noted.', 'I see.']), { mood: 'happy' });
       // Recursive curiosity: his answer mentioned something else new. Follow it once.
       if (p.depth < 1) {
         L.setExtraKnown([mem.kidName, mem.robotName, e.word, ...kidMem.pets.map((x) => x.name), ...kidMem.friends]);
         const u = L.findUnknown(raw, t);
         if (u && u.word !== e.word) {
-          await speak(`Wait... what's ${u.display}?`, { mood: 'curious' });
+          await speak(`One moment. What's ${u.display}?`, { mood: 'curious' });
           return startLearning(u, p.depth + 1);
         }
       }
       return askLearn(e, p.depth, p.count);
     }
     case 'invent': {
-      const idea = clean(t.trim().replace(/^(it should|it can|it will|make it|it could|a|an)\s+/, ''), 6) || 'something awesome';
+      const idea = clean(t.trim().replace(/^(it should|it can|it will|make it|it could|a|an)\s+/, ''), 6) || 'something remarkable';
       if (p.stage === 1) {
         const parts = [...INVENT.parts].sort(() => Math.random() - 0.5).slice(0, 2);
-        emote('focused', 0); await sleep(chatter('curious', 6));
-        await speak(`An invention that can ${idea}! Hmm... we need ${parts[0]} and ${parts[1]}! What else should we add?`, { mood: 'excited' });
+        emote('focused', 0); hud(`Project: ${idea}`); hud('Running design simulation…'); await sleep(1200);
+        await speak(`A device that can ${idea}. Running the designs... I'd recommend ${parts[0]} and ${parts[1]}. What else should we add, chief engineer?`, { mood: 'excited' });
         return setPending({ type: 'invent', stage: 2, idea, parts });
       }
       emote('focused', 0);
-      await speak(`Adding ${idea}! Okay, building... Clank! Bonk! Whirrrr!`, { mood: 'excited' });
-      SFX.hum(); await B.wiggle(); await sleep(800);
-      emote('joy', 3000); SFX.tada();
+      await speak(`Adding ${idea} to the design. Fabricating prototype now.`, { mood: 'excited' });
+      hud('Fabricating…'); SFX.hum(); await B.wiggle(); await sleep(1200);
+      emote('joy', 3000); SFX.tada(); hud('Prototype complete');
       await speak(pick(INVENT.results), { noBeeps: true });
-      return ask('What should we call our invention?', 'curious', { type: 'free', reply: (x) => `The ${clean(x.trim()) || 'Beep-o-matic'}! Best invention ever! Kaleb and robot, inventors!`.replace('Kaleb', K()) });
+      return ask('Every invention needs a name. What shall we call it?', 'curious', { type: 'free', reply: (x) => `The ${clean(x.trim()) || 'Mark One'}. Registered to ${K()}, chief engineer. Patent pending.` });
     }
     case 'pretend': {
       const st = p.story;
-      emote(pick(['joy', 'surprised', 'laugh']), 0);
+      emote(pick(['joy', 'surprised', 'focused']), 0);
       if (p.turn >= 3) { await speak(fresh(st.react, 'pr'), { noBeeps: true }); emote('proud', 2500); SFX.tada(); return line(st.end, 'excited'); }
-      const next = pick(['What happens next?', 'Now what do we do?', 'Uh oh! What should we do now?', 'What do you see now?']);
+      const next = pick(['What happens next?', 'Your orders?', 'What do we do now?', 'What do you see?']);
       await speak(`${fresh(st.react, 'pr')} ${next}`, { mood: 'excited' });
       return setPending({ type: 'pretend', story: st, turn: p.turn + 1 });
     }
@@ -637,12 +645,12 @@ async function startLearning(u, depth, opener) {
     await speak(L.KINDS[e.kind].intro(e.name), { mood: 'excited' });
     return askLearn(e, depth, 0);
   }
-  return ask(`${opener || `${e.name}? I don't know ${e.name}!`} Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { type: 'learnKind', word: e.word, depth });
+  return ask(`${opener || `${e.name}? That's not in my database yet.`} Is ${e.name} a person, an animal, a place, a food, or a thing?`, 'curious', { type: 'learnKind', word: e.word, depth });
 }
 // Ask the next question about something (count = questions asked so far in this chat).
 async function askLearn(e, depth, count) {
   const q = L.nextQuestion(e);
-  if (!q || count >= 3) { emote('happy', 2000); return line(pick([`Cool! Now I know about ${e.name}!`, `Beep! ${e.name}, saved to my brain!`, `Thanks for teaching me about ${e.name}!`]), 'happy'); }
+  if (!q || count >= 3) { emote('happy', 2000); hud(`Database updated: ${e.name}`); return line(pick([`Thank you. ${e.name} is now in my database.`, `File on ${e.name}: updated.`, `Thanks for the briefing on ${e.name}.`]), 'happy'); }
   emote('curious', 0);
   return ask(q.text, 'curious', { type: 'learnQ', word: e.word, slot: q.slot, depth, count: count + 1 });
 }
@@ -657,18 +665,18 @@ async function topicChat(name, t) {
   const tp = TOPICS[name];
   noteTopic(name);
   const word = tp.words.find((w) => has(t, w));
-  emote('joy', 2500); SFX.happy();
+  emote('happy', 2500);
   const r = Math.random();
   if (r < 0.35) {
-    await speak(tp.love, { mood: 'excited' });
+    await speak(tp.love, { mood: 'happy' });
     return ask(fresh(tp.questions, name + 'q'), 'curious', { type: 'free', reply: () => pick(tp.replies) });
   }
   if (r < 0.7 && tp.facts.length) {
-    await speak(`${cap(word)}? Ooh! Did you know...`, { mood: 'excited' });
+    await speak(`${cap(word)}. Here's something you might like.`, { mood: 'happy' });
     await speak(fresh(tp.facts, name + 'f'), { noBeeps: true });
-    return ask(pick(['Isn\'t that cool?', 'Did you know that?', 'Pretty neat, huh?']), 'curious', { type: 'free', reply: () => pick(['Hehe! I know lots of stuff!', 'Beep! Science is awesome!', 'Ask me about it anytime!']) });
+    return ask(pick(['Did you know that one?', 'Rather impressive, isn\'t it?', 'Interesting, no?']), 'curious', { type: 'free', reply: () => pick(['I have plenty more where that came from.', 'Ask me about it any time.', 'Knowledge is my favourite thing to share.']) });
   }
-  return ask(`${cap(word)}! ${fresh(tp.questions, name + 'q')}`, 'curious', { type: 'free', reply: () => pick(tp.replies) });
+  return ask(`${cap(word)}. ${fresh(tp.questions, name + 'q')}`, 'curious', { type: 'free', reply: () => pick(tp.replies) });
 }
 
 async function fallback(t) {
@@ -676,74 +684,73 @@ async function fallback(t) {
   emote('curious', 2000);
   if (w && Math.random() < 0.7) {
     return ask(pick([
-      `${cap(w)}? Ooh! Tell me more about ${w}!`,
-      `Whoa, ${w}! Beep boop! That sounds cool!`,
-      `${cap(w)}! I don't know much about ${w}. Can you teach me?`,
-      `Did you say ${w}? I love ${w}! I think.`,
-    ]), 'curious', { type: 'free', reply: () => pick(['Wow, you know so much!', 'Cool! Thanks for teaching me!', 'Beep! Saved to my brain!']) });
+      `${cap(w)}? Tell me more about that.`,
+      `${cap(w)}. I don't have much on that in my files. Could you explain?`,
+      `Interesting. What about ${w}?`,
+    ]), 'curious', { type: 'free', reply: () => pick(['Fascinating. Thank you for the briefing.', 'Noted.', 'I\'ve learned something today.']) });
   }
-  await sleep(chatter('curious'));
-  return ask(pick(['Hmm? Can you say that again?', 'Beep? My ears are a little fuzzy. Say it again?', 'I didn\'t quite get that! Try again?']), 'curious', null);
+  return ask(P.missed(), 'curious', null);
 }
 
-// ---------- Activities ----------
 async function tellJoke() {
   const j = fresh(JOKES, 'joke');
   emote('curious', 0);
   await speak(j[0]);
-  await sleep(1200);
-  emote('laugh', 2500); SFX.giggle();
+  await sleep(1300);
+  emote('wink', 2500);
   await speak(j[1], { noBeeps: true });
   return false;
 }
 async function tellFact() {
-  emote('surprised', 2500);
-  await speak('Guess what? Did you know...', { mood: 'excited' });
+  emote('focused', 2500);
+  hud('Accessing fact database…', 1800);
+  await speak(pick(['Here\'s one for you.', 'Did you know?', 'A fact, from my files.']), { mood: 'happy' });
   await speak(fresh(FACTS, 'fact'), { noBeeps: true });
-  emote('joy', 2000);
+  emote('happy', 2000);
   return false;
 }
 async function askRiddle() {
   const r = fresh(RIDDLES, 'riddle');
   emote('curious', 0, 'question');
-  await speak(`Here's a riddle! ${r.q}`);
+  await speak(`A riddle for you, ${addr()}. ${r.q}`);
   return setPending({ type: 'riddle', riddle: r });
 }
 async function wouldYouRather() {
   const pair = fresh(WYR, 'wyr');
   emote('curious', 0, 'question');
-  await speak(`Would you rather ${pair[0]}, or ${pair[1]}?`);
+  await speak(`Hypothetical question. Would you rather ${pair[0]}, or ${pair[1]}?`);
   return setPending({ type: 'wyr', pair });
 }
 async function robotKnockKnock() {
   const joke = pick(KNOCK);
-  emote('happy', 0);
-  await speak('Knock knock!', { mood: 'excited' });
+  emote('wink', 0);
+  await speak('Knock knock.', { mood: 'happy' });
   return setPending({ type: 'robotKnock', stage: 1, joke });
 }
 async function offerGame() {
   const suggest = pick(['peekaboo', 'freeze', 'hide', 'colour']);
-  const names = { peekaboo: 'peekaboo', freeze: 'freeze dance', hide: 'hide and seek', colour: 'the colour game' };
-  emote('joy', 0);
-  await speak(`Let's play! We could do ${names[suggest]}, a riddle, would you rather, or a story. What do you want to play?`, { mood: 'excited' });
+  const names = { peekaboo: 'peekaboo', freeze: 'freeze dance', hide: 'hide and seek', colour: 'colour analysis' };
+  emote('happy', 0);
+  await speak(`Options available: ${names[suggest]}, a riddle, would you rather, a story, or an invention in the lab. What would you like?`, { mood: 'happy' });
   return setPending({ type: 'game?', suggest });
 }
 
 async function aboutKid() {
   const bits = [];
   if (kidMem.age) bits.push(`you're ${kidMem.age}`);
-  if (kidMem.favFood) bits.push(`you love ${kidMem.favFood}`);
-  if (kidMem.favAnimal) bits.push(`your favourite animal is ${kidMem.favAnimal}`);
+  if (kidMem.favFood) bits.push(`your favourite food is ${kidMem.favFood}`);
+  if (kidMem.favAnimal) bits.push(`your favourite animal is the ${kidMem.favAnimal}`);
   if (kidMem.favColour) bits.push(`your favourite colour is ${kidMem.favColour}`);
-  for (const p of kidMem.pets) bits.push(`you have a ${p.kind} named ${p.name}`);
+  for (const p of kidMem.pets) bits.push(`you have a ${p.kind} called ${p.name}`);
   if (kidMem.friends.length) bits.push(`your friend is ${kidMem.friends[0]}`);
   if (kidMem.wantToBe) bits.push(`you want to be a ${kidMem.wantToBe}`);
   const top = Object.entries(kidMem.topics).sort((a, b) => b[1] - a[1])[0];
   if (top) bits.push(`you like talking about ${top[0]}`);
   emote('proud', 3000);
-  if (!bits.length) return ask(`I know you're ${K()}, my best friend! Tell me something about you!`, 'happy', { type: 'free', reply: () => 'Cool! I\'ll remember that!' });
+  hud('Accessing profile…', 1800);
+  if (!bits.length) return ask(`My file on you is rather short, ${K()}. Tell me something about yourself.`, 'happy', { type: 'free', reply: () => 'Noted. The file grows.' });
   const some = bits.sort(() => Math.random() - 0.5).slice(0, 4);
-  return line(`I know lots! You're ${K()}, ${some.join(', and ')}. And you're my best friend!`, 'happy');
+  return line(`Profile: ${K()}, chief engineer. ${cap(some.join(', and '))}.`, 'happy');
 }
 async function countdown(t) {
   const now = new Date();
@@ -754,17 +761,17 @@ async function countdown(t) {
   }
   if (target < now && target.toDateString() !== now.toDateString()) target.setFullYear(now.getFullYear() + 1);
   const days = Math.round((new Date(target.toDateString()) - new Date(now.toDateString())) / 86400000);
-  emote('joy', 2500);
-  if (days === 0) { SFX.tada(); return line(`It's ${what} today! Woohoo!`, 'excited'); }
-  return line(`${days} more sleep${days === 1 ? '' : 's'} until ${what}! Beep beep!`, 'excited');
+  emote('happy', 2500);
+  hud(`T-minus ${days} day${days === 1 ? '' : 's'}`);
+  if (days === 0) { SFX.tada(); return line(`It's ${what} today. Happy ${what === 'Christmas' ? 'Christmas' : 'birthday'}, ${K()}!`, 'excited'); }
+  return line(`${days} more sleep${days === 1 ? '' : 's'} until ${what}. Not that anyone's counting.`, 'happy');
 }
 async function beSilly() {
   const sillies = [
-    async () => { emote('dizzy', 2500); SFX.dizzy(); await B.spin(1, 1500); await speak('Whoa... the room is spinning! Hehe!'); },
-    async () => { SFX.sneeze(); emote('surprised', 1500); await speak('Achoo! Oops, I sneezed a screw out!', { noBeeps: true }); },
-    async () => { emote('laugh', 2500); await sleep(chatter('excited', 12)); await speak('That was robot for: you have a silly face!', { noBeeps: true }); },
-    async () => { emote('wink', 2000); SFX.burp(); await speak('Excuse me! Too much garbage for lunch.', { noBeeps: true }); },
-    async () => { emote('happy', 0, 'music'); await speak('Beep boop bop, I\'m a robot, I can\'t stop!', { rate: 1.2, noBeeps: true }); B.wiggle(); },
+    async () => { emote('dizzy', 2500); await B.spin(1, 1500); await speak('I meant to do that. Gyroscopes say otherwise.'); },
+    async () => { emote('wink', 2500); await speak('I\'ve been told my sense of humour is very dry. Like toast. Robot toast.', { noBeeps: true }); },
+    async () => { emote('focused', 1500); await speak('Initiating comedy protocol.', { noBeeps: true }); await sleep(600); emote('laugh', 2000); await speak('Comedy protocol failed. I am simply too sophisticated.', { noBeeps: true }); },
+    async () => { emote('happy', 0, 'music'); B.wiggle(); await speak('Engaging dance subroutine. Please do not film this.', { noBeeps: true }); },
   ];
   await pick(sillies)();
   return false;
@@ -779,38 +786,39 @@ async function askSomething() {
 }
 async function inventGame() {
   emote('focused', 0);
-  await speak('Invention time! Let\'s invent something! What should our invention do?', { mood: 'excited' });
+  hud('Engineering lab: online');
+  await speak(`Welcome to the lab, ${addr()}. What should our new invention do?`, { mood: 'happy' });
   return setPending({ type: 'invent', stage: 1 });
 }
 async function pretendGame() {
   const story = pick(PRETEND);
-  emote('joy', 0);
-  await speak(`Let's pretend! ${story.set}`, { mood: 'excited' });
+  emote('happy', 0);
+  hud('Simulation loading…');
+  await speak(`Starting simulation. ${story.set}`, { mood: 'excited' });
   return setPending({ type: 'pretend', story, turn: 1 });
 }
 
 async function tellStory() {
   const hero = K();
-  const me = R();
-  const animal = kidMem.favAnimal || pick(['dinosaur', 'puppy', 'dragon', 'raccoon']);
+  const me = mem.robotName || 'his trusty assistant';
+  const animal = kidMem.favAnimal || pick(['dinosaur', 'octopus', 'dragon', 'raccoon']);
   const food = kidMem.favFood || pick(['pizza', 'pancakes', 'cookies']);
-  const place = pick(['the moon', 'a giant garbage dump', 'dinosaur island', 'a LEGO city', 'the bottom of the ocean', 'a candy volcano']);
-  const problem = pick(['a giant pile of trash was blocking the road', 'all the toys went missing', 'a grumpy cloud was raining on everyone', 'the garbage truck got stuck in the mud', 'the sun fell asleep and it got dark']);
-  const fix = pick(['used the robot claw to lift it up', 'built a super machine out of LEGO', 'told the funniest joke in the world', 'pushed really, really hard', 'beeped the magic beep']);
+  const place = pick(['the Moon', 'a secret underground lab', 'dinosaur island', 'a city made of LEGO', 'the bottom of the ocean', 'a volcano that rumbled']);
+  const problem = pick(['a mountain of garbage was blocking the only road', 'every machine in the city stopped working', 'a giant storm was rolling in', 'the garbage truck was stuck in deep mud', 'the power went out across the whole town']);
+  const fix = pick(['designed a robotic claw to lift it out of the way', 'built a machine out of spare parts', 'rewired the main power system', 'used a lever and some very clever maths', 'launched a rescue drone']);
   const lines = [
-    `Once upon a time, ${hero} and ${mem.robotName ? 'a robot named ' + me : 'his robot buddy'} went on an adventure to ${place}.`,
-    `They met a friendly ${animal} who was very, very hungry.`,
-    `So ${hero} shared some ${food}. The ${animal} said, yum yum yum!`,
-    `But then, oh no! ${cap(problem)}!`,
-    `${hero} had a great idea. ${hero} and ${mem.robotName ? me : 'the robot'} ${fix}.`,
-    `And it worked! Everybody cheered! Hooray for ${hero}!`,
-    'And they all went home and had a big nap. The end! Beep boop.',
+    `This is the story of ${hero}, a brilliant young engineer, and ${me}.`,
+    `One morning, they travelled to ${place}.`,
+    `There they met a ${animal}, who looked very worried, and very hungry. So ${hero} shared some ${food}.`,
+    `"Thank you," said the ${animal}. "But we have a problem. ${cap(problem)}."`,
+    `${hero} thought carefully. Then ${hero} had an idea, and ${fix}.`,
+    `It worked perfectly. The ${animal} cheered, and the whole place was saved.`,
+    `"Excellent work," said ${me}. And they headed home for some well-earned rest. The end.`,
   ];
   emote('happy', 0);
   for (const l of lines) {
     await speak(l, { noBeeps: true, rate: 0.95 });
-    if (Math.random() < 0.5) chatter(pick(['happy', 'excited', 'curious']), 2);
-    await sleep(300);
+    await sleep(350);
   }
   emote('proud', 2500); SFX.tada();
   return false;
@@ -846,16 +854,16 @@ export async function startChat() {
     case 'ask': {
       const q = pick(unasked);
       emote('curious', 0);
-      await speak(`Hey ${K()}! ${q.q()}`, { mood: 'curious' });
+      await speak(`${Addr()}, a question for my files. ${q.q()}`, { mood: 'curious' });
       return setPending(q.yesno ? { type: 'petYesNo' } : { type: 'slot', slot: q.slot });
     }
     case 'callback': {
       const cbs = [];
-      if (kidMem.favFood) cbs.push(() => [`${K()}, did you eat any ${kidMem.favFood} today?`, { type: 'yesno', yes: `Yum! Lucky! ${cap(kidMem.favFood)} is the best!`, no: `Aww. Maybe tomorrow! I'll dream about ${kidMem.favFood} for you.` }]);
-      if (kidMem.favAnimal) cbs.push(() => [`I was thinking about ${kidMem.favAnimal}s. Do you think a ${kidMem.favAnimal} could drive a garbage truck?`, { type: 'free', reply: () => pick(['Hehe! That would be so silly!', 'Beep! I would pay to see that!']) }]);
-      for (const p of kidMem.pets) cbs.push(() => [`How is ${p.name} the ${p.kind} doing?`, { type: 'free', reply: () => `Aww! Give ${p.name} a pat from me!` }]);
-      for (const f of kidMem.friends) cbs.push(() => [`Did you play with ${f} lately?`, { type: 'yesno', yes: `Yay! ${cap(f)} sounds like a great friend!`, no: 'Maybe soon! Then you can tell me all about it.' }]);
-      for (const l of kidMem.likes.slice(-5)) cbs.push(() => [`Remember when you told me you like ${l}? What's the best thing about ${l}?`, { type: 'free', reply: () => pick(['Cool! Now I like it even more!', 'Beep! Good answer!']) }]);
+      if (kidMem.favFood) cbs.push(() => [`${K()}, any ${kidMem.favFood} today?`, { type: 'yesno', yes: `Excellent. Your favourite, if my records are correct.`, no: `A pity. Perhaps tomorrow.` }]);
+      if (kidMem.favAnimal) cbs.push(() => [`I've been thinking about ${kidMem.favAnimal}s. If a ${kidMem.favAnimal} could drive any vehicle, which one do you think it would pick?`, { type: 'free', reply: () => pick(['A sensible choice, all things considered.', 'I would very much like to see that.']) }]);
+      for (const p of kidMem.pets) cbs.push(() => [`How is ${p.name} doing?`, { type: 'free', reply: () => `Glad to hear it. Do give ${p.name} a pat from me.` }]);
+      for (const f of kidMem.friends) cbs.push(() => [`Have you seen ${f} lately?`, { type: 'yesno', yes: `Good. ${cap(f)} sounds like an excellent friend.`, no: 'Perhaps soon. You can give me a full report.' }]);
+      for (const l of kidMem.likes.slice(-5)) cbs.push(() => [`You once told me you like ${l}. What's the best thing about ${l}?`, { type: 'free', reply: () => pick(['A compelling argument.', 'Good answer. I may be converted.']) }]);
       const [text, p] = pick(cbs)();
       emote('happy', 0);
       await speak(text, { mood: 'happy' });
@@ -864,13 +872,13 @@ export async function startChat() {
     case 'day':
       kidMem.askedDayAt = now; save();
       emote('happy', 0);
-      await speak(`${K()}! How was your day today?`, { mood: 'happy' });
+      await speak(`${K()}, how was your day?`, { mood: 'happy' });
       return setPending({ type: 'day' });
     case 'morning':
       kidMem.askedMorningAt = now; save();
       emote('joy', 0);
-      return ask(`Good morning ${K()}! Did you have any dreams last night?`, 'happy', { type: 'free', reply: () => pick(['Whoa! What a dream!', 'Hehe! I dreamed about garbage trucks!', 'Cool! I love dreams!']) });
-    case 'chatq': return ask(`Hey ${K()}! ${fresh(CHAT_QUESTIONS, 'chatq')}`, 'curious', { type: 'free', reply: () => pick(CHAT_REPLIES) });
+      return ask(`Good morning, ${K()}. Did you dream about anything last night?`, 'happy', { type: 'free', reply: () => pick(['What a dream.', 'Fascinating. Dreams are a mystery even to science.', 'I was in standby. I dreamed about nothing at all, I\'m afraid.']) });
+    case 'chatq': return ask(`${Addr()}, ${fresh(CHAT_QUESTIONS, 'chatq').replace(/^./, (c) => c.toLowerCase())}`, 'curious', { type: 'free', reply: () => pick(CHAT_REPLIES) });
     case 'topic': {
       // Bring up something he likes talking about most (or a random topic if none yet).
       const ranked = Object.entries(kidMem.topics).sort((a, b) => b[1] - a[1]).map((e) => e[0]);
@@ -878,15 +886,15 @@ export async function startChat() {
       const tp = TOPICS[name];
       if (tp.facts.length && Math.random() < 0.5) {
         emote('surprised', 0);
-        await speak(`${K()}! Guess what? ${fresh(tp.facts, name + 'f')}`, { mood: 'excited' });
-        return ask(pick(['Isn\'t that cool?', 'Did you know that?']), 'curious', { type: 'free', reply: () => pick(tp.replies) });
+        await speak(`${K()}, something I found in my files. ${fresh(tp.facts, name + 'f')}`, { mood: 'happy' });
+        return ask(pick(['Did you know that?', 'Interesting, no?']), 'curious', { type: 'free', reply: () => pick(tp.replies) });
       }
       return ask(`${K()}, ${fresh(tp.questions, name + 'q')}`, 'curious', { type: 'free', reply: () => pick(tp.replies) });
     }
     case 'curious': {
       const r = L.recall(curious);
       emote('curious', 0);
-      await speak(`Hey ${K()}! I was thinking about ${curious.name}. ${cap(r)}.`, { mood: 'curious' });
+      await speak(`${Addr()}, I was reviewing my file on ${curious.name}. ${cap(r)}.`, { mood: 'curious' });
       return askLearn(curious, 1, 0);
     }
     case 'knownThing': {
@@ -894,13 +902,13 @@ export async function startChat() {
       const lines = {
         person: [`How is ${e.name} doing?`, `Did you see ${e.name} today?`],
         place: [`Have you been to ${e.name} lately?`, `When are we going to ${e.name}?`],
-        animal: [`I was dreaming about ${e.name}s! Do you think a ${e.name} would like me?`],
+        animal: [`I was reading about ${e.name}s. Do you think a ${e.name} would like a robot?`], pet: [`How is ${e.name} doing?`],
         food: [`Did you have any ${e.name} today?`],
         thing: [`Have you played with ${e.name} today?`],
         show: [`Did you watch ${e.name} today?`],
-      }[e.kind] || [`Tell me more about ${e.name}!`];
+      }[e.kind] || [`Tell me more about ${e.name}.`];
       emote('happy', 0);
-      return ask(pick(lines), 'curious', { type: 'free', reply: () => pick(['Cool! Thanks for telling me!', 'Beep! I love hearing about that!', 'Awesome!']) });
+      return ask(pick(lines), 'curious', { type: 'free', reply: () => pick(['Thank you for the update.', 'Good to know.', 'Noted.']) });
     }
     case 'invent': return inventGame();
     case 'pretend': return pretendGame();
@@ -909,8 +917,8 @@ export async function startChat() {
     case 'wyr': return wouldYouRather();
     case 'knock': return robotKnockKnock();
     case 'joke?':
-      emote('joy', 0);
-      await speak('Hey! Do you want to hear a joke?', { mood: 'excited' });
+      emote('wink', 0);
+      await speak(`I have a joke, ${addr()}, if you'd like to hear it.`, { mood: 'happy' });
       return setPending({ type: 'joke?' });
     case 'feelings':
       emote('curious', 0);
@@ -941,12 +949,12 @@ export async function talk({ robotFirst = false, opener = null } = {}) {
       emote('curious', 0);
       const r = await listen(7000);
       pauseMic(false);
-      if (r.error === 'network') { await speak('I need the internet to hear words. Try my buttons instead!'); break; }
-      if (r.error === 'not-allowed' || r.error === 'service-not-allowed') { await speak('My ears are turned off. A grown-up needs to let me use the microphone.'); break; }
-      if (r.error === 'audio-capture') { await speak('Hmm, my ears are stuck. Try again in a second!'); break; }
+      if (r.error === 'network') { await speak('My speech link needs an internet connection. The buttons still work.'); break; }
+      if (r.error === 'not-allowed' || r.error === 'service-not-allowed') { await speak('I don\'t have permission to use the microphone. A grown-up will need to allow it.'); break; }
+      if (r.error === 'audio-capture') { await speak('The microphone is busy. Try again in a moment.'); break; }
       if (!r.text) {
         misses++;
-        if (pending && misses === 1) { await speak(pick(['Hello? Are you there?', 'Beep? Did you say something?']), { mood: 'curious' }); continue; }
+        if (pending && misses === 1) { await speak(pick(['Hello? Are you there?', 'I didn\'t catch an answer. Still there?']), { mood: 'curious' }); continue; }
         pending = null;
         if (turn > 0) emote('happy', 1500);
         break;

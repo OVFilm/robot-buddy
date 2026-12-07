@@ -1,5 +1,6 @@
 // Boot: show the sleeping face, wait for a tap, then turn on every sense.
 import * as chat from './chat.js';
+import { startHud, hud } from './hud.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
@@ -41,6 +42,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const within = (p, ms = 1500) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
 
 async function boot() {
+  startHud();
   document.getElementById('wake').classList.add('hidden');
   audioCtx();
   try { await within(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })); } catch (e) {}
@@ -73,12 +75,12 @@ async function boot() {
     await wakeUp(true);
     emote('joy', 3000);
     SFX.tada();
-    await speak(`Hello ${mem.kidName}! ${mem.robotName ? 'I\'m ' + mem.robotName + '!' : 'I\'m your new robot!'} Let's be best friends!`);
+    await speak(`Hello, ${mem.kidName}. ${mem.robotName ? 'I\'m ' + mem.robotName + ', your' : 'I\'m your'} new personal assistant. All systems are online, and I'm at your service.`);
   } else {
     await wakeUp();
   }
   setTimeout(calibrateMotion, 1500);
-  if (isBedtime(mem.settings)) setTimeout(() => { if (!brain.chatting) speak('It\'s almost bedtime... I\'m a little sleepy.', { react: true }); }, 4000);
+  if (isBedtime(mem.settings)) setTimeout(() => { if (!brain.chatting) speak('It\'s nearly bedtime, I notice. Just so you know.', { react: true }); }, 4000);
 }
 
 document.getElementById('wake').addEventListener('click', boot, { once: true });

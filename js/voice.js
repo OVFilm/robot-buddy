@@ -6,9 +6,18 @@ import { mem } from './memory.js';
 import { audioCtx, getMaster } from './sound.js';
 
 let voice = null;
-function pickVoice() {
+// Prefer a calm British voice (Android: "Google UK English Male" / en-GB), unless the parent picked one.
+export function englishVoices() {
+  return ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter((v) => /^en/i.test(v.lang));
+}
+export function pickVoice() {
   const vs = speechSynthesis.getVoices();
-  voice = vs.find((v) => /en[-_](CA|US)/i.test(v.lang) && /google/i.test(v.name))
+  const chosen = mem.settings.voiceName && vs.find((v) => v.name === mem.settings.voiceName);
+  voice = chosen
+    || vs.find((v) => /en[-_]GB/i.test(v.lang) && /male|daniel|george|arthur|oliver|ryan/i.test(v.name) && !/female/i.test(v.name))
+    || vs.find((v) => /en[-_]GB/i.test(v.lang) && /google/i.test(v.name))
+    || vs.find((v) => /en[-_]GB/i.test(v.lang))
+    || vs.find((v) => /en[-_](CA|US)/i.test(v.lang) && /google/i.test(v.name))
     || vs.find((v) => /^en/i.test(v.lang)) || vs[0] || null;
 }
 if ('speechSynthesis' in window) {
