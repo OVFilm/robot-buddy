@@ -26,6 +26,24 @@ Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brai
 - **Mission cards:** show a printed/vinyl card to its face to start Garbage Patrol, Dance Party, Guard Mode or Sleepy Time.
 - **Tools:** show an attachment's sticker to its face before putting it on; it switches games to match.
 
+## The face
+
+A swarm of glowing pixels that drifts like a hive and assembles into eyes (try it on its own at `face-lab.html`). Expressions are the same pixels flowing into new shapes; it blinks, glances, breathes and follows Kaleb with its eyes. No mouth: a voice waveform forms while it talks, a ring circles the face while it listens or thinks. Touching the face scatters the pixels.
+
+## First meeting (Christmas morning)
+
+The parent setup only asks for Kaleb's name. The first time the robot wakes up, it comes online in front of him and asks him to name it, pick its colour (it changes colour right there) and choose what to call him. If you test it beforehand, use **Redo first meeting** in the parent menu on Christmas Eve.
+
+Kaleb can change it any time by voice: "turn red" / "rainbow mode", "make your eyes bigger", "your name is Bolt", "call me captain".
+
+## Suits
+
+The phone is the robot. When it connects to the car it "suits up" (Mark One, Mark Two… for each new body). The body firmware announces what each suit can do, so future creations use the same sketch with their own capability list.
+
+## Toolkit
+
+"Lights on" (screen light), "spirit level", "time me" (stopwatch), "how loud can I be" (sound meter), "scavenger hunt" (find colours with the camera), and the **invention archive**: "remember my invention" takes a photo, asks its name and what it does; "show me my inventions" shows the gallery. Parents can see and delete entries in the parent menu.
+
 ## Personality
 
 A calm, clever assistant for a smart kid: polite, dry wit, treats him as the chief engineer. Real explanations, no baby talk, still warm when he's sad.

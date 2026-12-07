@@ -1,6 +1,7 @@
 // Boot: show the sleeping face, wait for a tap, then turn on every sense.
 import * as chat from './chat.js';
 import { startHud, hud } from './hud.js';
+import { firstMeeting } from './onboarding.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
@@ -20,8 +21,11 @@ const face = new Face(canvas);
 attachFace(face);
 attachFaceToGames(face);
 face.set('asleep');
-face.setDim(0.4);
+face.setDim(0.45);
 face.autoGaze = false;
+face.setColour(mem.settings.faceColour || [47, 230, 208]);
+face.setEyeSize(mem.settings.eyeSize || 1);
+if (mem.settings.rainbow) face.setRainbow(true);
 vision.flipX = mem.settings.flipX ?? true;
 setVolume(mem.settings.volume);
 
@@ -66,19 +70,9 @@ async function boot() {
 
   startBrain();
   startGames();
-  const first = needsSetup();
-  if (first) {
-    face.set('curious');
-    face.setDim(1);
-    await showSetup();
-    brain.state = 'awake';
-    await wakeUp(true);
-    emote('joy', 3000);
-    SFX.tada();
-    await speak(`Hello, ${mem.kidName}. ${mem.robotName ? 'I\'m ' + mem.robotName + ', your' : 'I\'m your'} new personal assistant. All systems are online, and I'm at your service.`);
-  } else {
-    await wakeUp();
-  }
+  if (needsSetup()) await showSetup();          // a parent types his name once
+  if (!mem.met) await firstMeeting();            // the robot meets him: he names it and picks its colour
+  else await wakeUp();
   setTimeout(calibrateMotion, 1500);
   if (isBedtime(mem.settings)) setTimeout(() => { if (!brain.chatting) speak('It\'s nearly bedtime, I notice. Just so you know.', { react: true }); }, 4000);
 }

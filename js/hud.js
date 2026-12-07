@@ -14,6 +14,8 @@ export function hud(text, ms = 3200) {
   box.appendChild(el);
   lines.push(el);
   while (lines.length > 4) lines.shift().remove();
+  // Lines like "Accessing knowledge base…" mean it's working something out: show the thinking ring.
+  if (/…$/.test(text) && !/^Listening/.test(text)) bus.emit('thinking', { on: true, ms: Math.min(ms, 1800) });
   setTimeout(() => { el.classList.add('fade'); setTimeout(() => { el.remove(); const i = lines.indexOf(el); if (i >= 0) lines.splice(i, 1); }, 600); }, ms);
 }
 export function hudRing(on) { ring?.classList.toggle('on', !!on); }

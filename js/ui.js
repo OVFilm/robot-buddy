@@ -7,9 +7,12 @@ import { listen, canListen, say, englishVoices, pickVoice } from './voice.js';
 import { P } from './persona.js';
 import { vision, teachFace, forgetFaces } from './vision.js';
 import { battery, pauseMic } from './senses.js';
-import { brain, emote, speak } from './brain.js';
+import { brain, emote, speak, getFace } from './brain.js';
 import { EXPRESSIONS } from './face.js';
 import { allKnown, forget, recall } from './learn.js';
+import { COLOURS, applyColour } from './customize.js';
+import { resetFirstMeeting } from './onboarding.js';
+import { deleteInvention } from './tools.js';
 import * as B from './body.js';
 
 const $ = (id) => document.getElementById(id);
@@ -104,12 +107,10 @@ export function showSetup() {
   return new Promise((resolve) => {
     $('setup').classList.remove('hidden');
     const f = $('setupForm');
-    f.kidName.value = mem.kidName; f.robotName.value = mem.robotName; f.favColor.value = mem.favColor;
+    f.kidName.value = mem.kidName;
     f.onsubmit = (e) => {
       e.preventDefault();
       mem.kidName = f.kidName.value.trim();
-      mem.robotName = f.robotName.value.trim();
-      mem.favColor = f.favColor.value;
       mem.born = mem.born || new Date().toISOString();
       save();
       $('setup').classList.add('hidden');
@@ -147,6 +148,13 @@ function openParent() {
       ${field('It calls him', `<select id="pTitle">${['sir', 'boss', 'captain', 'chief', 'name'].map((t) => `<option value="${t}" ${s.title === t ? 'selected' : ''}>${t === 'name' ? 'Just his name' : t}</option>`).join('')}</select>`)}
       ${field('Your town (for weather)', `<input id="pTown" placeholder="e.g. Ottawa" value="${s.town || ''}">`)}
     </div>
+
+    <h3>Appearance</h3>
+    <div class="row">
+      ${field('Face colour', `<select id="pColour">${Object.keys(COLOURS).map((c) => `<option value="${c}">${c}</option>`).join('')}</select>`)}
+      ${field('Eye size', `<input type="range" id="pEyes" min="0.75" max="1.3" step="0.05" value="${s.eyeSize || 1}">`)}
+    </div>
+    <button class="ghost" id="pMeet">Redo first meeting (he names it again)</button>
 
     <h3>Voice &amp; sound</h3>
     <div class="row">
@@ -262,8 +270,22 @@ function openParent() {
     if (qs.length) $('pLearned').innerHTML += `<h3 style="margin-top:14px">Questions it couldn't answer</h3><div style="opacity:.85">${qs.map((q) => `<div>“${q.q}” <span style="opacity:.6">${new Date(q.at).toLocaleDateString()}</span></div>`).join('')}</div><button class="ghost" id="pClearQs" style="margin-top:6px">Clear list</button>`;
     $('pLearned').querySelectorAll('[data-forget]').forEach((b) => (b.onclick = () => { forget(b.dataset.forget); showLearned(); }));
     const cq = document.getElementById('pClearQs'); if (cq) cq.onclick = () => { mem.unanswered = []; save(); showLearned(); };
+    const inv = mem.inventions || [];
+    if (inv.length) {
+      const box = document.createElement('div');
+      box.innerHTML = `<h3 style="margin-top:14px">Invention archive (${inv.length})</h3>` + inv.slice().reverse().map((x) => `<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span><b></b> <span style="opacity:.7"></span></span><button class="ghost" data-inv="${x.id}" style="padding:2px 10px">✕</button></div>`).join('');
+      box.querySelectorAll('b').forEach((b, i) => (b.textContent = inv.slice().reverse()[i].name));
+      box.querySelectorAll('span > span').forEach((sp, i) => (sp.textContent = inv.slice().reverse()[i].does || ''));
+      box.querySelectorAll('[data-inv]').forEach((b) => (b.onclick = async () => { await deleteInvention(b.dataset.inv); showLearned(); }));
+      $('pLearned').appendChild(box);
+    }
   };
   showLearned();
+  const curCol = s.rainbow ? 'rainbow' : Object.keys(COLOURS).find((k) => JSON.stringify(COLOURS[k]) === JSON.stringify(s.faceColour)) || 'teal';
+  $('pColour').value = curCol;
+  $('pColour').onchange = () => applyColour($('pColour').value);
+  $('pEyes').oninput = () => { s.eyeSize = +$('pEyes').value; getFace().setEyeSize(s.eyeSize); save(); };
+  $('pMeet').onclick = () => { resetFirstMeeting(); $('pMeet').textContent = 'Done: it will meet him again next time the app starts'; };
   $('pExport').onclick = async () => { try { await navigator.clipboard.writeText(exportMemory()); alert('Copied'); } catch (e) { prompt('Copy this:', exportMemory()); } };
   $('pReset').onclick = () => { if (confirm('Erase names, faces and settings?')) resetMemory(); };
 }

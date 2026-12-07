@@ -39,6 +39,7 @@ const EXPR_MOOD = { happy: 'happy', joy: 'excited', love: 'happy', laugh: 'excit
 // Reactions (opts.react) are simply skipped if it's already talking.
 let speechChain = Promise.resolve(), speechDepth = 0;
 export function isSpeaking() { return speechDepth > 0; }
+export const getFace = () => face;
 export function speak(text, opts = {}) {
   if (opts.react && speechDepth > 0) return Promise.resolve(false);
   if (speechDepth >= 2 && !opts.important) return Promise.resolve(false);
@@ -97,10 +98,15 @@ export async function wakeUp(firstTime = false) {
   face.autoGaze = true;
   bump('wakes');
   SFX.wake();
+  // Dissolve into the swarm, then assemble: waking up.
+  face.dissolve(); face.set('neutral');
+  await sleep(650);
+  face.assemble();
+  await sleep(900);
   face.set('surprised');
-  await sleep(500);
-  face.doBlink();
   await sleep(400);
+  face.doBlink();
+  await sleep(300);
   B.lookLevel();
   if (firstTime) return;
   emote('happy', 3000);
@@ -199,7 +205,7 @@ let lastReaction = 0;
 function mayReact(kind) {
   const now = performance.now();
   const onBody = B.body.connected;
-  if (brain.game || brain.chatting) return false;
+  if (brain.game || brain.chatting || brain.busyTool || brain.onboarding) return false;
   if (!onBody && (kind === 'tipped' || kind === 'pickedUp')) return false;
   const gap = { shaken: 8000, pickedUp: 8000, tipped: 4000, covered: onBody ? 6000 : 15000 }[kind] || 6000;
   if (now - lastReaction < gap) return false;
@@ -454,6 +460,27 @@ async function followFace(ms) {
   B.stop();
 }
 
+// ---------- Suits ----------
+async function suitUp(deviceName) {
+  mem.suits = mem.suits || {};
+  const key = deviceName || 'RobotBuddy';
+  const isNew = !mem.suits[key];
+  if (isNew) mem.suits[key] = { mark: Object.keys(mem.suits).length + 1, first: Date.now(), uses: 0 };
+  mem.suits[key].uses++; save();
+  const mark = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][mem.suits[key].mark - 1] || mem.suits[key].mark;
+  face.setThinking(true);
+  hud('Suit detected', 3000); SFX.wake();
+  await sleep(700);
+  hud(`Mark ${mark}: linking…`, 2000);
+  await sleep(900);
+  face.setThinking(false);
+  face.dissolve(); await sleep(400); face.assemble();
+  hud('Drive system: online', 3000);
+  emote('joy', 2500); SFX.tada();
+  B.lookLevel(); await sleep(200); B.wiggle?.();
+  await speak(isNew ? `New suit detected. I'll call it Mark ${mark}. Ah, wheels. Much better.` : pick([`Mark ${mark}, online. Good to have my wheels back.`, `Suiting up. Mark ${mark}, ready.`]));
+}
+
 // ---------- Idle life ----------
 const IDLE = [
   { w: 3, fn: async () => { face.look(rand(-1, 1), rand(-0.6, 0.4)); await sleep(800); face.look(rand(-1, 1), rand(-0.6, 0.4)); } },
@@ -488,7 +515,7 @@ function tick() {
   brain.happy = clamp(brain.happy * 0.999 - (brain.boredom > 0.8 ? 0.001 : 0), -1, 1);
   brain.energy = battery.charging ? 1 : clamp(battery.level * 1.25, 0, 1);
 
-  if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting) {
+  if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting && !brain.busyTool && !brain.onboarding) {
     const idleFor = (now - brain.lastInteract) / 60000;
     const sleepAfter = isBedtime(s) ? 1.5 : s.sleepAfterMin;
     if (idleFor > sleepAfter && !vision.face) { goToSleep(isBedtime(s)); return; }
@@ -533,9 +560,14 @@ export function startBrain() {
   bus.on('marker', onMarker);
   bus.on('irButton', onIr);
   bus.on('command', ({ cmd }) => doCommand(cmd));
-  bus.on('talkRequest', async () => { if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
+  bus.on('talkRequest', async () => { if (brain.onboarding) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));
-  bus.on('bodyConnected', () => { if (brain.state === 'awake') act(async () => { emote('joy', 2000); SFX.tada(); await speak('Drive system connected. Wheels online.'); }); });
-  bus.on('bodyDisconnected', () => { if (brain.state === 'awake') { emote('sad', 2000); } });
+  bus.on('listening', ({ on }) => face.setListening(on));
+  let thinkTimer = null;
+  bus.on('thinking', ({ on, ms }) => { face.setThinking(on); clearTimeout(thinkTimer); if (on && ms) thinkTimer = setTimeout(() => face.setThinking(false), ms); });
+  // Suits: the phone is the robot; anything it plugs into is a suit it wears.
+  bus.on('bodyConnected', ({ name }) => { if (brain.state === 'awake') act(() => suitUp(name)); });
+  bus.on('bodyHello', (m) => { if (m.caps && !brain.suitCaps) { brain.suitCaps = m.caps; hud(`Systems: ${m.caps.join(' · ')}`, 4000); } });
+  bus.on('bodyDisconnected', () => { brain.suitCaps = null; if (brain.state === 'awake') { hud('Suit disconnected'); emote('neutral', 0); speak('Suit disconnected. Back to phone mode.', { react: true }); } });
   setInterval(tick, 1000);
 }

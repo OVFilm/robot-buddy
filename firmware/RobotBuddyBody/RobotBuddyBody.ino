@@ -61,6 +61,11 @@ const uint8_t R_FWD = 0x02 | 0x01, R_BACK = 0x04 | 0x08;
 const int DRV_RX = 16, DRV_TX = 17;
 #endif
 
+// What this suit can do. The phone reads this when it connects and adapts.
+// Any future creation (a LEGO crane, a catapult...) runs this same sketch with its own list.
+const char* SUIT_KIND = "car";
+const char* SUIT_CAPS = "\"drive\",\"neck\",\"lift\",\"act\",\"dist\",\"edge\",\"ir\"";
+
 // If a side spins the wrong way once built, flip it here instead of rewiring.
 bool INVERT_LEFT = false;
 bool INVERT_RIGHT = false;
@@ -480,7 +485,7 @@ void loop() {
   static bool wasConnected = false;
   if (phoneConnected && (!wasConnected || now - lastBatSend > 30000)) {
     lastBatSend = now;
-    sendLine("{\"t\":\"hello\",\"fw\":1}");
+    sendLine(String("{\"t\":\"hello\",\"fw\":2,\"body\":\"") + SUIT_KIND + "\",\"caps\":[" + SUIT_CAPS + "]}");
   }
   if (!phoneConnected && wasConnected) stopMotors();
   wasConnected = phoneConnected;

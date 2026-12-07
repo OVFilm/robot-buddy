@@ -62,3 +62,4 @@ html, body { margin: 0; height: 100%; background: #000; color: #dff; overflow: h
 #hudRing.on { opacity: 1; }
 #hudRing.on::before { animation: hudSpin 1.2s linear infinite; }
 @keyframes hudSpin { to { transform: rotate(360deg); } }
+.hint { font-size: 14px; opacity: .75; margin: 4px 0 12px; line-height: 1.4; }

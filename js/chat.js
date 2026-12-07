@@ -10,6 +10,8 @@ import { brain, emote, speak, doCommand } from './brain.js';
 import * as B from './body.js';
 import * as L from './learn.js';
 import { trySkill, timerLength } from './skills.js';
+import { tryCustomize } from './customize.js';
+import { tryTool, inventionAnswer } from './tools.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
 import { TOPICS, ANIMAL_SOUNDS, INVENT, PRETEND, MORE_JOKES, MORE_RIDDLES, MORE_WYR, CHAT_QUESTIONS, CHAT_REPLIES } from './chat-topics.js';
@@ -310,6 +312,10 @@ export async function converse(raw) {
   }
 
   // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
+  const tl = await tryTool(t, raw, ask);
+  if (tl !== undefined) return tl;
+  const cz = await tryCustomize(t);
+  if (cz !== undefined) return cz;
   const sk = await trySkill(t, raw, ask);
   if (sk !== undefined) return sk;
 
@@ -581,6 +587,7 @@ async function handlePending(p, t, raw) {
       return line(p.reply(t), 'happy');
     }
     case 'timerLen': return timerLength(t, p.label);
+    case 'invName': case 'invDoes': return inventionAnswer(p, t, raw, ask);
     case 'learnKind': {
       const e = kbGet(p.word); if (!e) return undefined;
       const kind = L.kindFromAnswer(t);
