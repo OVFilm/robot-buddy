@@ -19,6 +19,7 @@ import { llm, think, noteTurn, moodOf } from './llm.js';
 import { lookup as encLookup } from './encyclopedia.js';
 import { tryPerceive, encyclopediaQuestion, answerFact } from './perceive-talk.js';
 import { tryHolo, maybeIllustrate, holoUp, keep as keepHolo } from './holo-talk.js';
+import { tryRoutine } from './routines.js';
 import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
@@ -344,6 +345,9 @@ export async function converse(raw, opts = {}) {
   // 6a) Wardrobe: "put on your Santa hat", "be a pirate", "make your cape blue".
   const cos = await tryCostume(t, { speak: (x) => speak(x, { mood: 'happy' }), emote });
   if (cos) return true;
+  // 6a0) Routines: "brush my teeth", "wash my hands", "clean up time", "get dressed", "bedtime routine".
+  const rt = await tryRoutine(t);
+  if (rt !== undefined) return rt;
   // 6a1) Holograms: "show me a crane", "build a T-rex with lasers", "make it fly", "save it".
   const hl = await tryHolo(t, raw, { speak: (x) => speak(x, { mood: 'happy', important: true }), emote, ask, SFX });
   if (hl !== undefined) return hl;
@@ -1055,7 +1059,7 @@ export async function startChat() {
 let inTalk = false;
 // Listen to Kaleb and reply. Keeps going while the robot is waiting for an answer.
 export async function talk({ robotFirst = false, opener = null, firstText = null } = {}) {
-  if (inTalk) return;
+  if (inTalk || brain.onboarding || !mem.met) return;
   if (!canListen) {
     // No speech recognition: still do the activity, and answer riddles itself after a pause.
     if (opener) { await opener(); if (pending?.type === 'riddle') { await sleep(5000); await speak(`The answer is... ${pending.riddle.ans}`); } pending = null; }
@@ -1070,7 +1074,7 @@ export async function talk({ robotFirst = false, opener = null, firstText = null
     else if (firstText === '') { await speak(pick(['Yes?', `Yes, ${addr()}?`, 'At your service.', 'I\'m listening.']), { mood: 'happy' }); expect = true; }
     else expect = opener ? await opener() : robotFirst ? await startChat() : true;
     let misses = 0;
-    for (let turn = 0; turn < 8 && expect; turn++) {
+    for (let turn = 0; turn < 8 && expect && !brain.onboarding; turn++) {
       pauseMic(true);
       emote('curious', 0);
       const r = await listen(7000);

@@ -557,7 +557,7 @@ function tick() {
   brain.energy = battery.charging ? 1 : clamp(battery.level * 1.25, 0, 1);
   Life.needsTick(1, { faceHere: !!vision.face, chatting: brain.chatting, playing: !!brain.game });
 
-  if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting && !brain.busyTool && !brain.onboarding) {
+  if (brain.state === 'awake' && !brain.busy && !brain.game && !brain.chatting && !brain.busyTool && !brain.onboarding && mem.met) {
     const idleFor = (now - brain.lastInteract) / 60000;
     const sleepAfter = isBedtime(s) ? 1.5 : s.sleepAfterMin;
     if (idleFor > sleepAfter && !vision.face) { goToSleep(isBedtime(s)); return; }
@@ -610,7 +610,7 @@ export function startBrain() {
   bus.on('irButton', onIr);
   bus.on('command', ({ cmd }) => doCommand(cmd));
   // Wake word: "Hey Sparky…" (offline ears). React instantly, then handle whatever came after the name.
-  bus.on('wakeHeard', () => { if (brain.onboarding || brain.chatting || brain.busyTool) return; face.setListening(true); SFX.chirp(); emote('curious', 0); });
+  bus.on('wakeHeard', () => { if (brain.onboarding || brain.chatting || brain.busyTool || !mem.met) return; face.setListening(true); emote('curious', 0); });   // silent: a chirp would spoil what he says next
   // Open ears: it hears him without the screen being held. Something said counts as meant for the
   // robot when it has its name in it, when it comes right after the robot spoke (a follow-up, like
   // a person would), or when he's in front of the camera looking at it.
@@ -629,7 +629,7 @@ export function startBrain() {
     if (findWake(text) !== null || addressed(text)) { face.setListening(true); if (vision.face) face.autoGaze = false; face.look(0, 0); }
   });
   bus.on('utterance', async ({ text, rest }) => {
-    if (brain.onboarding || brain.busyTool || brain.chatting) return;   // a conversation picks it up itself
+    if (brain.onboarding || brain.busyTool || brain.chatting || !mem.met) return;   // a conversation picks it up itself; nothing until setup is done
     const forMe = rest !== null || (brain.state === 'awake' && addressed(text));
     if (!forMe) { face.setListening(false); return; }
     claimUtterance();
@@ -639,7 +639,7 @@ export function startBrain() {
     emote('happy', 0); hud(rest !== null ? 'Voice command' : 'Heard you');
     talk({ firstText: rest !== null ? rest : text });
   });
-  bus.on('talkRequest', async () => { if (brain.onboarding) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
+  bus.on('talkRequest', async () => { if (brain.onboarding || !mem.met) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));
   bus.on('levelUp', ({ level }) => { brain.pendingLevel = level; Life.diary(`we became ${Life.levelName()}`); });
   bus.on('listening', ({ on }) => face.setListening(on));

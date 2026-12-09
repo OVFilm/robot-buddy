@@ -1,4 +1,5 @@
 // Assistant skills: explanations, timers and reminders, weather, status reports, spelling, protocols.
+import { bus } from './bus.js';
 import { mem, save } from './memory.js';
 import { brain, speak, emote, doCommand } from './brain.js';
 import { SFX } from './sound.js';
@@ -23,10 +24,12 @@ function addTimer(ms, label) {
   const at = Date.now() + ms;
   const t = { at, label, id: setTimeout(() => fireTimer(t), ms) };
   timers.push(t);
+  bus.emit('timerStart', { id: t.id, at, ms, label });
   return t;
 }
 async function fireTimer(t) {
   timers.splice(timers.indexOf(t), 1);
+  bus.emit('timerEnd', { id: t.id });
   for (let i = 0; i < 3; i++) { SFX.tada(); await new Promise((r) => setTimeout(r, 450)); }
   hud(t.label ? `Reminder: ${t.label}` : 'Timer complete', 6000);
   emote('surprised', 2500, 'exclaim');
@@ -110,7 +113,7 @@ export async function trySkill(t, raw, askFn, brain) {
       const n = timers.slice().sort((a, b) => a.at - b.at)[0];
       hud(`Timer: ${fmtLeft(n.at - Date.now())} left`); return line(`${fmtLeft(n.at - Date.now())} remaining.`);
     }
-    if (has(t, 'cancel', 'stop', 'delete')) { timers.forEach((x) => clearTimeout(x.id)); timers.length = 0; hud('Timers cancelled'); return line('All timers cancelled.'); }
+    if (has(t, 'cancel', 'stop', 'delete')) { timers.forEach((x) => { clearTimeout(x.id); bus.emit('timerEnd', { id: x.id }); }); timers.length = 0; hud('Timers cancelled'); return line('All timers cancelled.'); }
     const d = parseDuration(t);
     if (!d) return askFn('For how long?', 'curious', { type: 'timerLen', label: reminderLabel(t) });
     const label = reminderLabel(t);

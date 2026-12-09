@@ -2,6 +2,7 @@
 // face detection + expressions, face recognition, and ArUco markers.
 import { bus, clamp } from './bus.js';
 import { mem, save } from './memory.js';
+import { call, ready } from './senses-link.js';
 
 export const vision = {
   ready: false,
@@ -125,13 +126,18 @@ function nameColor(r, g, b) {
 }
 
 // ---------- ArUco markers (mission cards, cubes, tools) ----------
-function loopMarkers() {
+// The marker search runs in the background helper; the page only sends a small grey copy of the frame.
+let markersReady = null, markerBusy = false;
+async function loopMarkers() {
   try {
-    if (!detector && window.AR) detector = new window.AR.Detector({ dictionaryName: 'ARUCO' });
-    if (detector && video.readyState >= 2 && !vision.covered) {
+    markersReady ||= ready('markers').catch((e) => { console.warn('markers', e); markersReady = null; });
+    await markersReady;
+    if (!markerBusy && video.readyState >= 2 && !vision.covered) {
+      markerBusy = true;
       mctx.drawImage(video, 0, 0, 320, 240);
       const img = mctx.getImageData(0, 0, 320, 240);
-      const markers = detector.detect(img);
+      const markers = await call('markers', { data: img.data.buffer, width: 320, height: 240 }, [img.data.buffer]);
+      markerBusy = false;
       const seen = new Set();
       for (const m of markers) {
         seen.add(m.id);
@@ -146,8 +152,8 @@ function loopMarkers() {
       }
       for (const id of [...markerStreak.keys()]) if (!seen.has(id)) markerStreak.delete(id);
     }
-  } catch (e) { console.warn('marker loop', e); }
-  setTimeout(loopMarkers, 220);
+  } catch (e) { markerBusy = false; console.warn('marker loop', e); }
+  setTimeout(loopMarkers, 250);
 }
 
 // ---------- Faces ----------

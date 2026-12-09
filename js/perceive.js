@@ -10,27 +10,12 @@ import { mem } from './memory.js';
 import { vision, getVideo } from './vision.js';
 import { audioCtx } from './sound.js';
 import { getMicStream } from './senses.js';
+import { call, ready } from './senses-link.js';
 
 const base = (p) => new URL('../' + p, import.meta.url).href;
 export const perceive = { objects: 'off', hands: 'off', sounds: 'off', reading: 'off', lastSound: null, lastGesture: null };
 
-// ---------- shared MediaPipe vision ----------
-let visionMod = null, visionFiles = null;
-async function mpVision() {
-  if (!visionMod) {
-    visionMod = await import('../vendor/mediapipe/vision_bundle.mjs');
-    visionFiles = await visionMod.FilesetResolver.forVisionTasks(base('vendor/mediapipe/wasm'));
-  }
-  return visionMod;
-}
-async function create(Kind, opts) {
-  for (const delegate of ['GPU', 'CPU']) {
-    try { return await Kind.createFromOptions(visionFiles, { ...opts, baseOptions: { ...opts.baseOptions, delegate } }); } catch (e) { if (delegate === 'CPU') throw e; }
-  }
-}
-
 // ---------- objects ----------
-let detector = null;
 const NICE = { 'sports ball': 'ball', 'dining table': 'table', 'potted plant': 'plant', tv: 'TV', 'cell phone': 'phone', 'hair drier': 'hair dryer', 'wine glass': 'glass', couch: 'couch', 'teddy bear': 'teddy bear', 'baseball glove': 'baseball glove', laptop: 'laptop' };
 export const niceName = (l) => NICE[l] || l;
 export const OBJECT_LABELS = ['person', 'bicycle', 'car', 'motorcycle', 'airplane', 'bus', 'train', 'truck', 'boat', 'traffic light', 'fire hydrant', 'stop sign', 'parking meter', 'bench', 'bird', 'cat', 'dog', 'horse', 'sheep', 'cow', 'elephant', 'bear', 'zebra', 'giraffe', 'backpack', 'umbrella', 'handbag', 'tie', 'suitcase', 'frisbee', 'skis', 'snowboard', 'sports ball', 'kite', 'baseball bat', 'baseball glove', 'skateboard', 'surfboard', 'tennis racket', 'bottle', 'wine glass', 'cup', 'fork', 'knife', 'spoon', 'bowl', 'banana', 'apple', 'sandwich', 'orange', 'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'chair', 'couch', 'potted plant', 'bed', 'dining table', 'toilet', 'tv', 'laptop', 'mouse', 'remote', 'keyboard', 'cell phone', 'microwave', 'oven', 'toaster', 'sink', 'refrigerator', 'book', 'clock', 'vase', 'scissors', 'teddy bear', 'hair drier', 'toothbrush'];
@@ -43,25 +28,21 @@ export function labelFor(word) {
   return null;
 }
 async function ensureDetector() {
-  if (detector) return detector;
+  if (perceive.objects === 'ready') return true;
   perceive.objects = 'loading';
-  const m = await mpVision();
-  detector = await create(m.ObjectDetector, { baseOptions: { modelAssetPath: base('models/efficientdet_lite0.tflite') }, scoreThreshold: 0.3, maxResults: 6, runningMode: 'IMAGE' });
+  await ready('objects');
   perceive.objects = 'ready';
-  return detector;
+  return true;
 }
+// A small copy of the current camera frame, handed to the background helper (it owns the copy).
+const grab = (w, h) => { const v = getVideo(); return v && v.readyState >= 2 ? createImageBitmap(v, { resizeWidth: w, resizeHeight: h, resizeQuality: 'low' }) : null; };
 // Everything it sees right now: [{label, score, box:{x,y,w,h} 0..1, centre}]
 export async function see() {
-  const v = getVideo();
-  if (!v || v.readyState < 2) return [];
-  const d = await ensureDetector();
-  const r = d.detect(v);
-  const W = v.videoWidth, H = v.videoHeight;
-  return (r.detections || []).map((x) => {
-    const c = x.categories[0], b = x.boundingBox;
-    const box = { x: b.originX / W, y: b.originY / H, w: b.width / W, h: b.height / H };
-    return { label: c.categoryName, score: c.score, box, centre: 1 - Math.hypot(box.x + box.w / 2 - 0.5, box.y + box.h / 2 - 0.5) };
-  });
+  await ensureDetector();
+  const bitmap = await grab(320, 240);
+  if (!bitmap) return [];
+  const all = await call('objects', { bitmap }, [bitmap]);
+  return all.map((o) => ({ ...o, centre: 1 - Math.hypot(o.box.x + o.box.w / 2 - 0.5, o.box.y + o.box.h / 2 - 0.5) }));
 }
 // The thing he's most likely showing it: not himself, big and near the middle.
 export async function whatIsThis() {
@@ -89,14 +70,7 @@ export async function findThing(label, ms = 30000, onTick) {
 let hands = null, handTimer = null, handFast = false;
 const hist = [];
 const held = { name: null, n: 0 }, lastFired = {};
-async function ensureHands() {
-  if (hands) return hands;
-  perceive.hands = 'loading';
-  const m = await mpVision();
-  hands = await create(m.HandLandmarker, { baseOptions: { modelAssetPath: base('models/hand_landmarker.task') }, numHands: 1, runningMode: 'VIDEO', minHandDetectionConfidence: 0.6 });
-  perceive.hands = 'ready';
-  return hands;
-}
+async function ensureHands() { perceive.hands = 'loading'; await ready('hands'); perceive.hands = 'ready'; return true; }
 const D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export function classifyHand(L) {
   const w = L[0], size = D(w, L[9]) || 1e-3;
@@ -116,12 +90,13 @@ export function classifyHand(L) {
   if (idx && !mid && !ring && !pinky) return 'point';
   return null;
 }
-function handTick() {
-  const v = getVideo();
-  if (v && v.readyState >= 2 && hands && (handFast || mem.settings.gestures !== false)) {
-    let r = null;
-    try { r = hands.detectForVideo(v, performance.now()); } catch (e) {}
-    const L = r?.landmarks?.[0];
+let handBusy = false;
+async function handTick() {
+  if (!handBusy && perceive.hands === 'ready' && (handFast || mem.settings.gestures !== false)) {
+    handBusy = true;
+    let L = null;
+    try { const bitmap = await grab(320, 240); if (bitmap) L = await call('hands', { bitmap, ts: performance.now() }, [bitmap]); } catch (e) {}
+    handBusy = false;
     const now = performance.now();
     if (L) {
       const g = classifyHand(L);
@@ -151,7 +126,7 @@ function handTick() {
   // Faster while a game needs it or a face is in view; slow otherwise to save the battery.
   handTimer = setTimeout(handTick, handFast ? 110 : vision.face ? 260 : 700);
 }
-export async function startHands() { if (handTimer) return; try { await ensureHands(); handTick(); } catch (e) { perceive.hands = 'failed'; console.warn('hands failed', e); } }
+export async function startHands() { if (handTimer || perceive.hands === 'loading') return; try { await ensureHands(); handTick(); } catch (e) { perceive.hands = 'failed'; console.warn('hands failed', e); } }
 export function fastHands(on) { handFast = on; if (on && !handTimer) startHands(); }
 
 // ---------- sounds ----------
@@ -176,14 +151,12 @@ const SOUND_MAP = [
 ];
 const soundStreak = {};
 export async function startSounds() {
-  if (classifier || perceive.sounds === 'loading') return;
+  if (perceive.sounds === 'ready' || perceive.sounds === 'loading') return;
   if (mem.settings.hearSounds === false) return;
   const stream = getMicStream(); if (!stream) return;
   perceive.sounds = 'loading';
   try {
-    const m = await import('../vendor/mediapipe/audio_bundle.mjs');
-    const files = await m.FilesetResolver.forAudioTasks(base('vendor/mediapipe/wasm'));
-    classifier = await m.AudioClassifier.createFromOptions(files, { baseOptions: { modelAssetPath: YAMNET }, maxResults: 4, scoreThreshold: 0.25 });
+    await ready('audio');
     perceive.sounds = 'ready';
   } catch (e) { perceive.sounds = 'failed'; console.warn('sound classifier failed (needs internet once to download)', e); return; }
   attachSounds(stream);
@@ -207,13 +180,13 @@ function attachSounds(stream) {
     // Quick check for silence: don't spend battery classifying nothing.
     let e = 0; for (let i = 0; i < clip.length; i += 8) e += clip[i] * clip[i];
     if (Math.sqrt(e / (clip.length / 8)) < 0.008) { busy = false; return; }
-    setTimeout(() => { try { handleSound(classifier.classify(clip, a.sampleRate)); } catch (err) {} busy = false; }, 0);
+    call('audio', { samples: clip, sr: a.sampleRate }, [clip.buffer]).then((cats) => handleSound(cats)).catch(() => {}).finally(() => { busy = false; });
   };
   soundSrc.connect(soundNode);
   const silent = a.createGain(); silent.gain.value = 0; soundNode.connect(silent); silent.connect(a.destination);
 }
-function handleSound(results) {
-  const cats = results?.[0]?.classifications?.[0]?.categories || [];
+function handleSound(cats) {
+  cats = cats || [];
   const seen = new Set();
   for (const c of cats) {
     const hit = SOUND_MAP.find(([re]) => re.test(c.categoryName));

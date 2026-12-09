@@ -1,3 +1,4 @@
+import { bus } from './bus.js';
 // Procedural robot sounds with Web Audio (no audio files needed).
 import { rand } from './bus.js';
 import { mem } from './memory.js';
@@ -109,7 +110,14 @@ const SOFT_SFX = {
   purr: () => chime([523, 659], { vol: 0.05, dur: 0.3 }), munch: () => chime([1568, 1760, 2093], { gap: 0.05, vol: 0.05 }),
   beepBeep: () => chime([1000, 1000, 1000], { gap: 0.3, type: 'triangle', vol: 0.06 }),
 };
-export const SFX = new Proxy({}, { get: (_, k) => (droidStyle() ? DROID_SFX[k] : SOFT_SFX[k] || DROID_SFX[k]) || (() => 0) });
+// No sound effects while someone is talking to it: a beep over his first word wrecks what it hears
+// ("puncher" came out as "hunter"). Quiet from the first sound of speech until a moment after he stops.
+let quietUntil = 0;
+bus.on('earsPartial', () => { quietUntil = performance.now() + 1500; });
+bus.on('earsFinal', () => { quietUntil = performance.now() + 300; });
+bus.on('listening', ({ on }) => { if (on) quietUntil = performance.now() + 900; });
+const quiet = () => performance.now() < quietUntil;
+export const SFX = new Proxy({}, { get: (_, k) => (quiet() ? () => 0 : (droidStyle() ? DROID_SFX[k] : SOFT_SFX[k] || DROID_SFX[k]) || (() => 0)) });
 
 export function chatter(mood = 'neutral', syllables = 0) {
   if (!droidStyle()) {

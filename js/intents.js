@@ -4,6 +4,7 @@ import { detectCustomize } from './customize.js';
 import { detectCostume } from './costumes.js';
 import { detectPerceive } from './perceive-talk.js';
 import { detectHolo } from './holo-talk.js';
+import { detectRoutine } from './routines.js';
 import { detectTool } from './tools.js';
 import { detectSkill } from './skills.js';
 
@@ -27,6 +28,7 @@ export function requestIntent(t) {
   const tl = detectTool(t); if (tl) return 'tool:' + tl;
   const pv = detectPerceive(t); if (pv) return 'tool:' + pv;
   const ho = detectHolo(t); if (ho) return 'tool:holo';
+  const ro = detectRoutine(t); if (ro) return 'tool:routine';
   const s = detectSkill(t); if (s) return 'skill:' + s;
   if (has(t, 'im sad', 'i feel sad', 'crying', 'im scared', 'i am scared', 'nightmare', 'im hurt', 'ouch', 'owie')) return 'feeling';
   if (has(t, 'dance', 'tell me a joke', 'joke', 'peekaboo', 'hide and seek', 'freeze dance', 'tell me a story')) return 'activity';

@@ -35,6 +35,12 @@ A swarm of glowing pixels that drifts like a hive and assembles into eyes (try i
 - It dresses for the season on its own (December rotates Santa/elf/reindeer/snowman, Santa on the 24th–25th; pumpkin and witch late October; party hat on New Year's and his birthday; bunny ears at Easter; maple leaf on Canada Day). Turn this off in the parent menu.
 - Kaleb can ask: "put on your Santa hat", "be a pirate", "dress up as a superhero", "dress up" (surprise), "make your cape blue", "what are you wearing", "take off your hat". His choice sticks until he changes it.
 
+## Routines and timers
+Animated, coached routines with a countdown ring, big step labels and a hologram for each step: "brush my teeth" (2 minutes, four zones), "wash my hands" (20 seconds), "get dressed", "clean up time" (5 minutes, with the garbage truck working), "bedtime routine". Say "done" or "next" to move on, "stop" to cancel. Ordinary timers ("timer for 5 minutes") show a countdown ring in the corner.
+
+## Smoothness
+The heavy work runs in background threads so the face never waits: marker cards, hand signals, objects and sound recognition each run in their own helper, and the meaning matcher runs in another. Speech recognition was already in the background. No sound effects play while someone is talking to it, so they can't spoil what it hears.
+
 ## Holograms
 The face's pixels fly together into rotating 3D wireframe holograms with moving parts, labels and a scan line; the eyes shrink into the corner and watch. The view shifts with where Kaleb stands.
 - 14 animated models: garbage truck (arm lifts and dumps a bin), dump truck, excavator, bulldozer, tower crane (lifts a beam), fire truck (ladder and water), rocket (engine flame), T-rex (stomps, roars), shark, solar system, helicopter, airplane, submarine, and the robot itself.

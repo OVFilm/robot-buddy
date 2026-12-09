@@ -47,6 +47,7 @@ export async function startMeaning() {
     ort = await import(BASE + 'vendor/ort/ort.wasm.min.mjs');
     ort.env.wasm.wasmPaths = BASE + 'vendor/ort/';
     ort.env.wasm.numThreads = 1;
+    ort.env.wasm.proxy = true;          // run the model in a background thread so the face never stutters
     const [model, voc] = await Promise.all([
       fetch(BASE + 'models/minilm/model.onnx').then((r) => r.arrayBuffer()),
       fetch(BASE + 'models/minilm/vocab.txt').then((r) => r.text()),
