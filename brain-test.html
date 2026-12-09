@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Robot Buddy brain link test</title>
+<style>
+  body { background: #000; color: #bff; font: 16px system-ui, sans-serif; margin: 0; padding: 20px; }
+  h1 { font: 600 20px ui-monospace, monospace; color: #7ff3e4; }
+  .row { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background: rgba(47,230,208,.08); }
+  .ok { color: #8f8; } .bad { color: #f88; } .dim { color: #799; font-size: 14px; }
+  button { font: 600 16px system-ui; padding: 10px 16px; border-radius: 10px; border: 0; background: #2fe6d0; color: #000; margin-top: 10px; }
+  input { width: 100%; box-sizing: border-box; font: 16px system-ui; padding: 10px; border-radius: 10px; border: 1px solid #2fe6d0; background: #021; color: #dff; }
+</style></head>
+<body>
+<h1>› Brain link test</h1>
+<p class="dim">Checks that the robot app can talk to the offline brain running in Termux on this phone. If Chrome asks to allow access to devices on your local network, tap Allow.</p>
+<div class="row" id="link">Looking for the brain…</div>
+<div class="row"><input id="q" value="Why do garbage trucks smell so bad?"><button id="go">Ask the brain</button></div>
+<div class="row" id="out"></div>
+<script>
+const URL_ = 'http://127.0.0.1:8080';
+const $ = (id) => document.getElementById(id);
+const SYSTEM = 'You are the robot companion of Kaleb, a curious five-year-old. Your personality is like Jarvis from Iron Man: calm, polite, clever, with a dry sense of humour. You call him sir. Answer in two or three short, simple sentences, never more than forty words. Be kind and safe.';
+async function check() {
+  try {
+    const r = await fetch(URL_ + '/health', { cache: 'no-store' });
+    const j = await r.json();
+    $('link').innerHTML = j.status === 'ok' ? '<span class="ok">✓ Connected to the brain.</span>' : '<span class="bad">Brain found but still loading. Wait a moment…</span>';
+    if (j.status !== 'ok') setTimeout(check, 1500);
+  } catch (e) {
+    $('link').innerHTML = `<span class="bad">✗ Can't reach the brain.</span><div class="dim">Is the speed test finished and the Small brain running in Termux? If Chrome asked about local network access and you tapped Block, allow it in the site settings (lock icon). Error: ${e.message}</div>`;
+    setTimeout(check, 3000);
+  }
+}
+$('go').onclick = async () => {
+  $('out').textContent = 'Thinking…';
+  const t0 = performance.now(); let first = 0, text = '';
+  try {
+    const r = await fetch(URL_ + '/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: $('q').value }], max_tokens: 70, temperature: 0.7, stream: true, cache_prompt: true }) });
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines) {
+        if (!l.startsWith('data: ') || l.includes('[DONE]')) continue;
+        const d = JSON.parse(l.slice(6)).choices?.[0]?.delta?.content;
+        if (d) { if (!first) first = performance.now(); text += d; $('out').textContent = text; }
+      }
+    }
+    $('out').innerHTML = `${text}<div class="dim">First words after ${((first - t0) / 1000).toFixed(1)}s · whole answer ${((performance.now() - t0) / 1000).toFixed(1)}s</div>`;
+  } catch (e) { $('out').innerHTML = `<span class="bad">Failed: ${e.message}</span>`; }
+};
+check();
+</script>
+</body></html>
