@@ -173,6 +173,7 @@ for (const e of ENTRIES) for (const n of e.names) INDEX.set(n, e);
 // Find an entry mentioned in a sentence (longest name wins: "garbage truck" over "truck").
 export function lookup(t) {
   t = ' ' + t.toLowerCase().replace(/[^a-z' ]/g, ' ').replace(/\s+/g, ' ') + ' ';
+  t = t + ' . ' + t.split(' ').map((w) => (w.length > 3 ? w.replace(/(ies)$/, 'y').replace(/(sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1') : w)).join(' ') + ' ';
   let best = null, len = 0;
   for (const [n, e] of INDEX) if (n.length > len && t.includes(' ' + n + ' ')) { best = e; len = n.length; }
   return best;

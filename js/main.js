@@ -21,6 +21,7 @@ import { initWardrobe } from './costumes.js';
 import { startPerception } from './perceive.js';
 import { startReactions } from './perceive-talk.js';
 import { startBrainLink } from './llm.js';
+import { initHolo } from './holo-talk.js';
 
 const canvas = document.getElementById('face');
 const face = new Face(canvas);
@@ -33,6 +34,7 @@ face.setColour(mem.settings.faceColour || [47, 230, 208]);
 face.setEyeSize(mem.settings.eyeSize || 1);
 if (mem.settings.rainbow) face.setRainbow(true);
 initWardrobe(face);
+initHolo(face);
 vision.flipX = mem.settings.flipX ?? true;
 setVolume(mem.settings.volume);
 
@@ -97,7 +99,7 @@ const OFFLINE_FILES = [
   'models/minilm/model.onnx', 'models/minilm/vocab.txt', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'vendor/ort/ort-wasm-simd-threaded.wasm',
   'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/wasm/vision_wasm_internal.js', 'vendor/mediapipe/wasm/vision_wasm_internal.wasm',
   'vendor/mediapipe/audio_bundle.mjs', 'vendor/mediapipe/wasm/audio_wasm_internal.js', 'vendor/mediapipe/wasm/audio_wasm_internal.wasm',
-  'models/efficientdet_lite0.tflite', 'models/hand_landmarker.task', 'models/pose_landmarker_lite.task',
+  'models/icons/icons-geo.json', 'models/icons/icons-index.json', 'models/efficientdet_lite0.tflite', 'models/hand_landmarker.task', 'models/pose_landmarker_lite.task',
   'vendor/tesseract/tesseract.min.js', 'vendor/tesseract/worker.min.js', 'vendor/tesseract/tesseract-core-simd-lstm.wasm.js', 'models/tesseract/eng.traineddata.gz',
 ];
 async function warmOfflineCache() {

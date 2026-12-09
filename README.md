@@ -35,6 +35,14 @@ A swarm of glowing pixels that drifts like a hive and assembles into eyes (try i
 - It dresses for the season on its own (December rotates Santa/elf/reindeer/snowman, Santa on the 24th–25th; pumpkin and witch late October; party hat on New Year's and his birthday; bunny ears at Easter; maple leaf on Canada Day). Turn this off in the parent menu.
 - Kaleb can ask: "put on your Santa hat", "be a pirate", "dress up as a superhero", "dress up" (surprise), "make your cape blue", "what are you wearing", "take off your hat". His choice sticks until he changes it.
 
+## Holograms
+The face's pixels fly together into rotating 3D wireframe holograms with moving parts, labels and a scan line; the eyes shrink into the corner and watch. The view shifts with where Kaleb stands.
+- 14 animated models: garbage truck (arm lifts and dumps a bin), dump truck, excavator, bulldozer, tower crane (lifts a beam), fire truck (ladder and water), rocket (engine flame), T-rex (stomps, roars), shark, solar system, helicopter, airplane, submarine, and the robot itself.
+- 17 attachments that plug into slots: lasers, rocket boosters, wings, claw, drill, propeller, jetpack, shield, antenna, spikes, horns, magnet, bin, flashing lights, wheels, ladder, crane arm.
+- About 5,000 everyday things as line-drawing holograms (Tabler Icons, MIT): a hamburger, a pizza, a guitar…
+- Say: "show me a crane", "build a T-rex with laser beam launchers and a hamburger", "test the lasers", "make it fly", "put the lasers on its head", "add wings", "make it red", "save it", "show me my inventions", "show me Mark 3", "put it away". Every design is saved as Mark 2, Mark 3…
+- It also shows a hologram on its own when you talk about one of the models.
+
 ## Senses (all on the phone)
 - Objects: "what's this?" (80 everyday things, with a fact), "find a cup", and a scavenger hunt game.
 - Hand signals: wave, thumbs up/down, high five, peace, fist bump, pointing. Also Simon Says with hand signals.

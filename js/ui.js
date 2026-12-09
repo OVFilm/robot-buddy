@@ -223,6 +223,7 @@ function openParent() {
     <label><input type="checkbox" id="pWake" ${s.wakeWord !== false ? 'checked' : ''}>Listen for its name ("Hey ${mem.robotName || 'robot'}"), offline on the phone</label>
     <label><input type="checkbox" id="pOpenEars" ${s.openEars !== false ? 'checked' : ''}>Open ears: answer without its name when it just spoke or he's facing it</label>
     <label><input type="checkbox" id="pBrain" ${s.brain !== false ? 'checked' : ''}>Use the offline brain for open conversation (needs the brain installed in Termux)</label>
+    <label><input type="checkbox" id="pHolo" ${s.holograms !== false ? 'checked' : ''}>Show holograms of what you're talking about (trucks, dinosaurs, rockets…)</label>
     <label><input type="checkbox" id="pGestures" ${s.gestures !== false ? 'checked' : ''}>React to hand signals (wave, thumbs up, high five)</label>
     <label><input type="checkbox" id="pSounds" ${s.hearSounds !== false ? 'checked' : ''}>React to sounds (music, laughing, doorbell, sneezes…)</label>
     <label><input type="checkbox" id="pCaptions" ${s.captions !== false ? 'checked' : ''}>Show captions of what it says</label>
@@ -276,7 +277,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
-    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
+    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);

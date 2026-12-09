@@ -64,6 +64,7 @@ export class Face {
     this.touch = null;
     this.quality = 1; this.slowFrames = 0;
     this.cos = null; this.cosOffAt = 0; this.cosShift = 0; this.cosScale = 1;
+    this.holo = null; this.holoOut = {}; this.holoOffAt = 0; this.mini = 0; this.holoScan = 0;
     this.resize();
     this.build();
     addEventListener('resize', () => this.resize());
@@ -98,6 +99,12 @@ export class Face {
   dissolve() { this.formedT = 0; }
   assemble() { this.formedT = 1; }
   get assembled() { return this.formed > 0.9; }
+  // Hologram: { tick(T) -> {x, y, a, c, n, labels} } in units of the hologram's radius. null = back to eyes.
+  setHolo(h) {
+    if (!h) { this.holo = null; this.holoOffAt = this.T + 2.5; return; }
+    if (!this.holo) for (const p of this.P) if (p.role === 'holo' && p.off) { const c = this.eyeCentre(); p.x = c.x + rand(-1, 1) * this.U * 0.3; p.y = c.y + rand(-1, 1) * this.U * 0.2; p.vx = p.vy = 0; }
+    this.holo = h; this.holoT0 = this.T;
+  }
   // Costume: compiled pixel targets from costumes.js (null = none). Pixels fly in from the hive.
   setCostume(c) {
     const was = this.cos;
@@ -137,6 +144,10 @@ export class Face {
     for (let i = 0; i < 70; i++) add('glyph', { gi: i });
     for (let i = 0; i < 300; i++) add('amb', { amb: i });
     for (let i = 0; i < 680; i++) add('cos', { ci: i, off: true });
+    for (let i = 0; i < 1150; i++) add('holo', { off: true });
+    // The hologram borrows pixels from the hive, the costume layer and its own reserve, in a mixed order.
+    const pool = P.filter((p) => p.role === 'holo' || p.role === 'amb' || p.role === 'cos').sort(() => Math.random() - 0.5);
+    pool.forEach((p, i) => { p.hi = i; });
   }
 
   // ---------- shapes ----------
@@ -144,8 +155,13 @@ export class Face {
     // Slow drift of the whole face over minutes so nothing burns into the screen.
     return { x: this.W / 2 + Math.sin(this.T / 47) * this.W * 0.02, y: this.H * 0.43 + Math.sin(this.T / 61) * this.H * 0.015 + this.cosShift };
   }
+  eyeCentre() {
+    const c = this.centre(), m = this.mini;
+    if (m < 0.001) return c;
+    return { x: lerp(c.x, this.W * 0.09 + this.U * 0.05, m), y: lerp(c.y, this.H * 0.13 + 10, m) };
+  }
   eyeBox(side) {
-    const E = this.E, c = this.centre(), U = this.U;
+    const E = this.E, c = this.eyeCentre(), U = this.U * (1 - this.mini * 0.72);
     const scale = (side < 0 ? (E.scaleL || 1) : (E.scaleR || 1)) * this.eyeSize * this.cosScale * (1 + Math.sin(this.T * 1.6) * 0.012) * (1 + side * this.gaze.x * 0.07);
     let bounce = E.bounce ? Math.abs(Math.sin(this.T * 9)) * U * 0.012 : 0;
     let shake = E.shake ? Math.sin(this.T * 40) * U * 0.003 : 0;
@@ -195,13 +211,13 @@ export class Face {
   }
   waveTarget(p, out) {
     if (!this.talking && this.amp < 0.03) return false;
-    const s = p.s, a = this.amp * this.U * 0.05 * (1 - s * s), T = this.T, c = this.centre();
-    this.rot(c.x + s * this.U * 0.2, c.y + this.U * 0.25 + Math.sin(s * 11 + T * 17) * a * 0.7 + Math.sin(s * 23 - T * 29) * a * 0.35 + Math.sin(s * 5 + T * 6) * a * 0.25, out);
+    const s = p.s, sc = 1 - this.mini * 0.72, a = this.amp * this.U * 0.05 * (1 - s * s) * sc, T = this.T, c = this.eyeCentre();
+    this.rot(c.x + s * this.U * 0.2 * sc, c.y + this.U * 0.25 * sc + Math.sin(s * 11 + T * 17) * a * 0.7 + Math.sin(s * 23 - T * 29) * a * 0.35 + Math.sin(s * 5 + T * 6) * a * 0.25, out);
     return true;
   }
   ringTarget(p, out) {
     if (!this.listening && !this.thinking) return false;
-    const c = this.centre(), R = this.U * (0.44 + this.level * 0.035 + Math.sin(this.T * 2) * 0.004);
+    const c = this.eyeCentre(), R = this.U * (0.44 + this.level * 0.035 + Math.sin(this.T * 2) * 0.004) * (1 - this.mini * 0.72);
     const a = this.thinking ? this.T * 4.2 + p.k * Math.PI * 0.9 : p.k * Math.PI * 2 + this.T * 0.6;
     const wob = this.listening ? Math.sin(p.k * 40 + this.T * 8) * this.level * this.U * 0.012 : 0;
     out.x = c.x + Math.cos(a) * (R + wob); out.y = c.y + this.U * 0.02 + Math.sin(a) * (R + wob) * 0.82;
@@ -232,7 +248,7 @@ export class Face {
     return true;
   }
   cosTarget(p, out) {
-    const cs = this.cos; if (!cs || p.ci >= cs.pts.length) return false;
+    const cs = this.cos; if (!cs || this.holo || p.ci >= cs.pts.length) return false;
     const q = cs.pts[p.ci], c = this.centre(), U = this.U * this.cosScale;
     let x = q.x, y = q.y;
     if (q.fx === 'sway') x += Math.sin(this.T * 2.2 + q.y * 9) * 0.025 * Math.max(0, (q.y - q.top) / (q.h || 1));
@@ -263,10 +279,21 @@ export class Face {
     const ambLimit = Math.round(300 * this.quality);
     const touch = this.touch, R = this.U * 0.11;
     for (const p of this.P) {
-      if (p.role === 'amb' && p.amb >= ambLimit) { p.off = true; continue; }
-      if (p.role === 'cos') {
+      const ho = this.holoOut, inHolo = this.holo && p.hi != null && p.hi < (ho.n || 0) && !Number.isNaN(ho.x[p.hi]);
+      if (p.role === 'amb' && p.amb >= ambLimit && !inHolo) { p.off = true; continue; }
+      if (p.role === 'cos' && !inHolo) {
         const need = this.cos ? p.ci < this.cos.pts.length : this.T < this.cosOffAt;
         if (!need) { p.off = true; continue; }
+      }
+      if (p.role === 'holo' && !inHolo && !(this.holo || this.T < this.holoOffAt)) { p.off = true; continue; }
+      p.inHolo = inHolo;
+      if (inHolo) {
+        const k = p.hi, hs = this.holoScale, hc = this.holoCentre;
+        tmp.x = hc.x + ho.x[k] * hs; tmp.y = hc.y + ho.y[k] * hs;
+        const w = this.U * 0.0012;
+        p.vx = (p.vx + (tmp.x + Math.sin(this.T * 2 + p.ph) * w - p.x) * 0.14) * 0.72; p.vy = (p.vy + (tmp.y - p.y) * 0.14) * 0.72;
+        p.free = false; p.off = false; p.x += p.vx; p.y += p.vy;
+        continue;
       }
       p.off = false;
       let has = false;
@@ -323,6 +350,10 @@ export class Face {
       const top = this.H * 0.43 + this.cos.minY * this.U * scaleT, bot = this.H * 0.43 + Math.max(this.cos.maxY, 0.3) * this.U * scaleT;
       if (top < 16) shiftT = Math.min(16 - top, Math.max(0, this.H - 8 - bot));
     }
+    if (this.holo) { try { this.holoOut = this.holo.tick(this.T - this.holoT0, this.holoOut) || this.holoOut; } catch (e) { console.warn('hologram', e); this.holo = null; } }
+    this.mini = lerp(this.mini, this.holo ? 1 : 0, 0.06);
+    this.holoScale = Math.min(this.U * 0.42, this.H * 0.4); this.holoCentre = { x: this.W / 2 + this.W * 0.04, y: this.H * 0.52 };
+    this.holoScan = (this.holoScan + dt * 0.35) % 1.3;
     this.cosShift = lerp(this.cosShift, shiftT, 0.05); this.cosScale = lerp(this.cosScale, scaleT, 0.05);
     this.tint = this.tint.map((c, i) => lerp(c, target[i], 0.06));
     this.glow = lerp(this.glow, E.glow * (this.talking ? 1.08 : 1), 0.08);
@@ -350,15 +381,20 @@ export class Face {
       else if (p.role === 'ring') { a = this.listening ? 0.45 + this.level * 0.4 : 0.6; sz = px * 0.7; ga = 0.12; }
       else if (p.role === 'wave') { a = 0.8; sz = px * 0.75; ga = 0.12; }
       else if (p.role === 'glyph') { a = 0.85; sz = px * 0.9; ga = 0.1; }
+      else if (p.inHolo) {
+        const k = p.hi, ho = this.holoOut; a = 0.78 * (ho.a[k] || 0.8); sz = px * 0.72; ga = 0.09;
+        const sy = this.holoCentre.y - this.holoScale * 1.1 + this.holoScan * this.holoScale * 2.2, d = (p.y - sy) / (this.U * 0.02);
+        a *= 1 + 0.9 * Math.exp(-d * d);
+      }
       else if (p.role === 'cos') {
         const q = this.cos?.pts[p.ci]; a = 0.7; sz = px * 0.85; ga = 0.08;
         if (q?.fx === 'flicker') a *= 0.6 + 0.4 * Math.abs(Math.sin(this.T * 11 + p.ph) * Math.sin(this.T * 4.3 + p.ph * 2));
         if (q?.fx === 'twinkle') a *= 0.55 + 0.45 * Math.sin(this.T * 5 + p.ph);
       }
       else if (p.role === 'browL' || p.role === 'browR') { a = 0.7 * this.glow; sz = px * 0.8; ga = 0.06; }
-      else { a = 0.62 * this.glow * (0.9 + 0.1 * Math.sin(this.T * 3 + p.ph)) * (this.cos?.eyes.dim || 1); sz = px * p.sz; ga = 0.045; }
+      else { a = 0.62 * this.glow * (0.9 + 0.1 * Math.sin(this.T * 3 + p.ph)) * (this.cos?.eyes.dim || 1); sz = px * p.sz * (1 - this.mini * 0.6); ga = 0.045; }
       a = clamp(a * dim, 0, 1);
-      const col = p.role === 'cos' && !p.free && this.cos ? (this.cos.pts[p.ci]?.c || tr) : p.free ? base : (p.role === 'glyph' && this.overlay === 'blush' ? [255, 120, 170] : p.role === 'glyph' && this.overlay === 'tears' ? [120, 190, 255] : tr);
+      const col = p.inHolo ? (this.holoOut.c[p.hi] || tr) : p.role === 'cos' && !p.free && this.cos ? (this.cos.pts[p.ci]?.c || tr) : p.free ? base : (p.role === 'glyph' && this.overlay === 'blush' ? [255, 120, 170] : p.role === 'glyph' && this.overlay === 'tears' ? [120, 190, 255] : tr);
       const m = p.free ? 0.35 : 1;
       const r = lerp(base[0], col[0], m) | 0, g = lerp(base[1], col[1], m) | 0, b = lerp(base[2], col[2], m) | 0;
       if (glowOn) { ctx.fillStyle = `rgba(${r},${g},${b},${ga * dim})`; ctx.fillRect(p.x - sz * 1.4, p.y - sz * 1.4, sz * 2.8, sz * 2.8); }
@@ -366,12 +402,27 @@ export class Face {
       ctx.fillRect(p.x - sz / 2, p.y - sz / 2, sz, sz);
     }
   }
+  drawLabels() {
+    const ho = this.holoOut; if (!this.holo || !ho.labels || this.T - this.holoT0 < 1.6) return;
+    const { ctx } = this, hs = this.holoScale, hc = this.holoCentre, fade = Math.min(1, (this.T - this.holoT0 - 1.6) / 0.8);
+    const c = this.colour.map((v) => v | 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = `600 ${Math.max(10, Math.round(this.U * 0.024))}px ui-monospace, 'Roboto Mono', monospace`;
+    ho.labels.forEach((l, i) => {
+      const x = hc.x + l.x * hs, y = hc.y + l.y * hs, dx = (x > hc.x ? 1 : -1) * this.U * 0.09, ty = y - this.U * 0.06;
+      ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${0.55 * fade})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * 0.6, ty); ctx.lineTo(x + dx, ty); ctx.stroke();
+      ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${0.9 * fade})`;
+      ctx.textAlign = dx > 0 ? 'left' : 'right'; ctx.fillText(l.text, x + dx + (dx > 0 ? 4 : -4), ty + 4);
+      ctx.beginPath(); ctx.arc(x, y, 2.2, 0, 6.3); ctx.fill();
+    });
+  }
   frame(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.T += dt;
     // Adaptive quality: if the phone is struggling (camera + vision running), thin out the hive.
     if (dt > 0.028) { if (++this.slowFrames > 45) { this.quality = Math.max(0.35, this.quality - 0.15); this.slowFrames = 0; } }
     else this.slowFrames = Math.max(0, this.slowFrames - 1);
-    this.life(dt); this.step(); this.draw();
+    this.life(dt); this.step(); this.draw(); this.drawLabels();
     requestAnimationFrame((t) => this.frame(t));
   }
 }

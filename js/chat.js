@@ -18,6 +18,7 @@ import { tryCostume } from './costumes.js';
 import { llm, think, noteTurn, moodOf } from './llm.js';
 import { lookup as encLookup } from './encyclopedia.js';
 import { tryPerceive, encyclopediaQuestion, answerFact } from './perceive-talk.js';
+import { tryHolo, maybeIllustrate, holoUp, keep as keepHolo } from './holo-talk.js';
 import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
@@ -343,6 +344,9 @@ export async function converse(raw, opts = {}) {
   // 6a) Wardrobe: "put on your Santa hat", "be a pirate", "make your cape blue".
   const cos = await tryCostume(t, { speak: (x) => speak(x, { mood: 'happy' }), emote });
   if (cos) return true;
+  // 6a1) Holograms: "show me a crane", "build a T-rex with lasers", "make it fly", "save it".
+  const hl = await tryHolo(t, raw, { speak: (x) => speak(x, { mood: 'happy', important: true }), emote, ask, SFX });
+  if (hl !== undefined) return hl;
   // 6a2) Senses: "what's this?", "find a cup", "read this", "what was that?", Simon Says, scavenger hunt.
   const pc = await tryPerceive(t, raw, ask);
   if (pc !== undefined) return pc;
@@ -497,7 +501,7 @@ export async function converse(raw, opts = {}) {
 
   // 8a) Encyclopedia: "what is a volcano", "tell me about sharks" (topics it loves to chat about go to topic chat).
   const enc = encyclopediaQuestion(t);
-  if (enc && !(/ tell me about /.test(t) && findTopic(t))) { if (llm.ready) { const b = await brainAnswer(raw, t, 'Answer using the facts below, in your own simple words.'); if (b !== undefined) return b; } return answerFact(enc, ask); }
+  if (enc && !(/ tell me about /.test(t) && findTopic(t))) { if (llm.ready) { const b = await brainAnswer(raw, t, 'Answer using the facts below, in your own simple words.'); if (b !== undefined) return b; } maybeIllustrate(raw); return answerFact(enc, ask); }
 
   // 8a2) An open question the script has no answer for: the brain thinks it through.
   if (llm.ready && (QUESTION.test(raw.trim()) || raw.includes('?'))) { const b = await brainAnswer(raw, t); if (b !== undefined) return b; }
@@ -537,7 +541,7 @@ export async function converse(raw, opts = {}) {
   // 9) He mentioned something the robot knows about: chat about it.
   const topic = findTopic(t);
   if (topic && llm.ready && Math.random() < 0.75) { const b = await brainAnswer(raw, t, `He is talking about ${topic}, one of his favourite subjects.`); if (b !== undefined) return b; }
-  if (topic) return topicChat(topic, t);
+  if (topic) { maybeIllustrate(raw); return topicChat(topic, t); }
   if (unknown) return startLearning(unknown, 0);
 
   // 10) Didn't understand: the brain if it's running, otherwise react playfully (never say "error").
@@ -773,6 +777,7 @@ export async function brainAnswer(raw, t, note = '') {
   if (note) ctx.push(note);
   const e = encLookup(raw); if (e) ctx.push(`Facts about ${e.names[0]}: ${e.facts.join(' ')}`);
   const k = L.findKnown(t); if (k && k.kind) ctx.push(`What he taught you about ${k.name}: ${L.recall(k)}.`);
+  maybeIllustrate(raw);
   inBrain = true;
   let n = 0;
   emote('thinking', 0);
@@ -789,6 +794,7 @@ export async function brainAnswer(raw, t, note = '') {
 }
 
 async function fallback(t) {
+  maybeIllustrate(t);
   const w = keyWord(t);
   emote('curious', 2000);
   if (w && Math.random() < 0.7) {
