@@ -15,6 +15,7 @@ import { resetFirstMeeting } from './onboarding.js';
 import { deleteInvention } from './tools.js';
 import { ears } from './ears.js';
 import { COSTUMES, compile } from './costumes.js';
+import { perceive } from './perceive.js';
 import { levelName } from './life.js';
 import * as B from './body.js';
 
@@ -218,6 +219,8 @@ function openParent() {
     <label><input type="checkbox" id="pFlip" ${vision.flipX ? 'checked' : ''}>Flip left/right eye tracking (turn on if it looks the wrong way)</label>
     <label><input type="checkbox" id="pWake" ${s.wakeWord !== false ? 'checked' : ''}>Listen for its name ("Hey ${mem.robotName || 'robot'}"), offline on the phone</label>
     <label><input type="checkbox" id="pOpenEars" ${s.openEars !== false ? 'checked' : ''}>Open ears: answer without its name when it just spoke or he's facing it</label>
+    <label><input type="checkbox" id="pGestures" ${s.gestures !== false ? 'checked' : ''}>React to hand signals (wave, thumbs up, high five)</label>
+    <label><input type="checkbox" id="pSounds" ${s.hearSounds !== false ? 'checked' : ''}>React to sounds (music, laughing, doorbell, sneezes…)</label>
     <label><input type="checkbox" id="pCaptions" ${s.captions !== false ? 'checked' : ''}>Show captions of what it says</label>
     <label><input type="checkbox" id="pOffEars" ${s.offlineEars !== false ? 'checked' : ''}>Use offline speech recognition (off = use the phone's online speech service)</label>
     <button class="ghost" id="pForget">Forget all faces</button>
@@ -249,7 +252,7 @@ function openParent() {
       `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}\n` +
       `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
       `Friendship: ${levelName()} (${Math.round(mem.life?.bond || 0)} pts)   Needs: ${Object.entries(mem.life?.needs || {}).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ')}\n` +
-      `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
+      `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Hands: ${perceive.hands}  Sounds: ${perceive.sounds}  Objects: ${perceive.objects}  Reading: ${perceive.reading}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
   };
   upd();
   const iv = setInterval(upd, 1000);
@@ -269,7 +272,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
-    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
+    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);

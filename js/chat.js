@@ -15,6 +15,7 @@ import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
 import { tryCostume } from './costumes.js';
+import { tryPerceive, encyclopediaQuestion, answerFact } from './perceive-talk.js';
 import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
@@ -339,6 +340,9 @@ export async function converse(raw, opts = {}) {
   // 6a) Wardrobe: "put on your Santa hat", "be a pirate", "make your cape blue".
   const cos = await tryCostume(t, { speak: (x) => speak(x, { mood: 'happy' }), emote });
   if (cos) return true;
+  // 6a2) Senses: "what's this?", "find a cup", "read this", "what was that?", Simon Says, scavenger hunt.
+  const pc = await tryPerceive(t, raw, ask);
+  if (pc !== undefined) return pc;
   // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
   const tl = await tryTool(t, raw, ask);
   if (tl !== undefined) return tl;
@@ -488,6 +492,10 @@ export async function converse(raw, opts = {}) {
   ];
   for (const [w, c] of cmdMap) if (has(t, w)) { doCommand(c); return false; }
 
+  // 8a) Encyclopedia: "what is a volcano", "tell me about sharks" (topics it loves to chat about go to topic chat).
+  const enc = encyclopediaQuestion(t);
+  if (enc && !(/ tell me about /.test(t) && findTopic(t))) return answerFact(enc, ask);
+
   // 8b) Curiosity: things it has learned, and new things it hasn't heard of.
   L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
   const taught = L.taughtKind(t);
@@ -583,8 +591,9 @@ async function handlePending(p, t, raw) {
       return line('It might help to tell Mom or Dad as well. Their hugs are much better than mine.', 'happy');
     }
     case 'yesno': {
-      if (isYes(t)) { emote('happy', 2000); return line(p.yes, 'happy'); }
-      if (isNo(t)) { emote('neutral', 1500); return line(p.no, 'neutral'); }
+      const val = async (v, mood) => { if (typeof v === 'function') { const r = await v(); return typeof r === 'string' ? line(r, mood) : r; } return line(v, mood); };
+      if (isYes(t)) { emote('happy', 2000); return val(p.yes, 'happy'); }
+      if (isNo(t)) { emote('neutral', 1500); return val(p.no, 'neutral'); }
       return undefined;
     }
     case 'joke?': {

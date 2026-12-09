@@ -42,7 +42,8 @@ const int LINE_L_PIN  = 35;   // floor sensors (analog). High reading = no floor
 const int LINE_M_PIN  = 36;
 const int LINE_R_PIN  = 39;
 // Servo headers. The kit's own servo header is GPIO 25; the other two are set once we see the board.
-const int SERVO_PINS[3] = { 25, 26, 27 };   // 0 = neck (pans the ultrasonic "ears", pin 25 per ACEBOTT manual), 1 = lift, 2 = act (26/27: other servo-header slots, confirm on the bench)
+const int SERVO_PINS[3] = { 25, 26, 27 };   // 0 = neck: the kit's one servo, pans the ultrasonic "ears" (pin 25, manual p.12 wiring)
+const int SERVO_COUNT = 1;                  // the kit has one servo; raise to 2-3 only if extra servos are added later (26/27)
 const char* SERVO_NAMES[3] = { "neck", "lift", "act" };
 
 #if !BOARD_V2
@@ -65,7 +66,7 @@ const int DRV_RX = 16, DRV_TX = 17;
 // What this suit can do. The phone reads this when it connects and adapts.
 // Any future creation (a LEGO crane, a catapult...) runs this same sketch with its own list.
 const char* SUIT_KIND = "car";
-const char* SUIT_CAPS = "\"drive\",\"neck\",\"lift\",\"act\",\"dist\",\"edge\",\"ir\"";
+const char* SUIT_CAPS = "\"drive\",\"neck\",\"dist\",\"edge\",\"ir\",\"buzzer\"";
 
 // If a side spins the wrong way once built, flip it here instead of rewiring.
 bool INVERT_LEFT = false;
@@ -199,7 +200,7 @@ void drive(float l, float r, uint32_t ms) {
 // Servos
 // ================================================================
 void servoAttach(int i) {
-  if (servoAttached[i]) return;
+  if (i >= SERVO_COUNT || servoAttached[i]) return;
   servos[i].setPeriodHertz(50);
   servos[i].attach(SERVO_PINS[i], 500, 2400);
   servos[i].write((int)servoPos[i]);

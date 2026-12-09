@@ -18,6 +18,8 @@ import { attachFaceToGames, startGames } from './games.js';
 import { setupTouch, setupPanel, setupParentMenu, needsSetup, showSetup } from './ui.js';
 import * as B from './body.js';
 import { initWardrobe } from './costumes.js';
+import { startPerception } from './perceive.js';
+import { startReactions } from './perceive-talk.js';
 
 const canvas = document.getElementById('face');
 const face = new Face(canvas);
@@ -75,6 +77,8 @@ async function boot() {
 
   startBrain();
   setTimeout(startMeaning, 6000);   // meaning matcher (loads in the background)
+  startReactions();
+  setTimeout(startPerception, 12000); // gestures + sound recognition (load after speech, to spread the work)
   startGames();
   if (needsSetup()) await showSetup();          // a parent types his name once
   if (!mem.met) await firstMeeting();            // the robot meets him: he names it and picks its colour

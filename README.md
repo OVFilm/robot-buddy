@@ -35,6 +35,13 @@ A swarm of glowing pixels that drifts like a hive and assembles into eyes (try i
 - It dresses for the season on its own (December rotates Santa/elf/reindeer/snowman, Santa on the 24th–25th; pumpkin and witch late October; party hat on New Year's and his birthday; bunny ears at Easter; maple leaf on Canada Day). Turn this off in the parent menu.
 - Kaleb can ask: "put on your Santa hat", "be a pirate", "dress up as a superhero", "dress up" (surprise), "make your cape blue", "what are you wearing", "take off your hat". His choice sticks until he changes it.
 
+## Senses (all on the phone)
+- Objects: "what's this?" (80 everyday things, with a fact), "find a cup", and a scavenger hunt game.
+- Hand signals: wave, thumbs up/down, high five, peace, fist bump, pointing. Also Simon Says with hand signals.
+- Sounds: music, laughing, dog, doorbell, crying, sirens, reversing beeps, sneezes ("bless you"), burps and toots. The sound model downloads once with internet.
+- Reading: "read this" with a page held up to the screen.
+- Encyclopedia: about 150 topics (everything it can see, plus trucks, dinosaurs, space, animals, weather, the body). "What is a volcano?", "tell me about Jupiter".
+
 ## Listening
 - Open ears: no need to hold the screen. It answers when he says its name, when he talks right after it spoke (a follow-up, like a person), or when he's in front of the camera facing it. Words appear on screen as it hears them; what it says is captioned.
 - Answers given the instant it stops talking are no longer lost.
