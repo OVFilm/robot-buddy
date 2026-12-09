@@ -7,6 +7,7 @@ import { battery } from './senses.js';
 import * as B from './body.js';
 import { addr, Addr, P, kidName } from './persona.js';
 import { findExplanation, EXPLAIN } from './explain.js';
+import { llm } from './llm.js';
 import * as Life from './life.js';
 import { meaning, nearest, addLibrary } from './meaning.js';
 addLibrary('explain', EXPLAIN, (e) => e.a.split('. ').slice(0, 2).join('. '));
@@ -95,7 +96,7 @@ export function detectSkill(t) {
 }
 
 // Returns undefined if not a skill request; otherwise the chat "expects a reply" boolean.
-export async function trySkill(t, raw, askFn) {
+export async function trySkill(t, raw, askFn, brain) {
   // --- Tell me more (about the last explanation)
   if (lastExplain && has(t, 'tell me more', 'more', 'why', 'and then', 'what else') && t.trim().split(' ').length <= 4) {
     const e = lastExplain; lastExplain = null;
@@ -179,6 +180,13 @@ export async function trySkill(t, raw, askFn) {
   }
 
   // --- Why / how questions
+  // With the offline brain running, it answers in its own words, using my files as background facts.
+  if (isQuestion(t) && brain && llm.ready) {
+    let e = findExplanation(t);
+    if (!e && meaning.ready) { const near = await nearest('explain', raw, 1); if (near.length && near[0].score > 0.45) e = near[0].item; }
+    const r = await brain(raw, t, e ? `Facts that may help, only if they really answer his question: ${e.a} ${e.more || ''}` : '');
+    if (r !== undefined) { Life.diary(`you asked me ${raw.toLowerCase().replace(/[?.!]/g, '')}`); Life.satisfy('curiosity', 0.2); return r; }
+  }
   if (isQuestion(t)) {
     const e = findExplanation(t);
     if (e) {

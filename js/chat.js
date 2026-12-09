@@ -15,6 +15,8 @@ import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
 import { tryCostume } from './costumes.js';
+import { llm, think, noteTurn, moodOf } from './llm.js';
+import { lookup as encLookup } from './encyclopedia.js';
 import { tryPerceive, encyclopediaQuestion, answerFact } from './perceive-talk.js';
 import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
@@ -208,6 +210,7 @@ export async function converse(raw, opts = {}) {
   lastChatAt = Date.now();
   brain.lastInteract = performance.now();
   brain.boredom = 0;
+  if (!opts.fromMeaning && !opts.skipPending) noteTurn('user', raw);
   if (!opts.fromMeaning && !opts.skipPending) { Life.bondUp(1); Life.satisfy('company', 0.15); if (mem.life.days[mem.life.days.length - 1] !== Life.today()) Life.noteSeen(); }
 
   // 1) Answers to something the robot asked.
@@ -354,7 +357,7 @@ export async function converse(raw, opts = {}) {
   }
   const cz = await tryCustomize(t);
   if (cz !== undefined) return cz;
-  const sk = await trySkill(t, raw, ask);
+  const sk = await trySkill(t, raw, ask, brainAnswer);
   if (sk !== undefined) return sk;
 
   // 7) Things he tells the robot about himself.
@@ -494,7 +497,10 @@ export async function converse(raw, opts = {}) {
 
   // 8a) Encyclopedia: "what is a volcano", "tell me about sharks" (topics it loves to chat about go to topic chat).
   const enc = encyclopediaQuestion(t);
-  if (enc && !(/ tell me about /.test(t) && findTopic(t))) return answerFact(enc, ask);
+  if (enc && !(/ tell me about /.test(t) && findTopic(t))) { if (llm.ready) { const b = await brainAnswer(raw, t, 'Answer using the facts below, in your own simple words.'); if (b !== undefined) return b; } return answerFact(enc, ask); }
+
+  // 8a2) An open question the script has no answer for: the brain thinks it through.
+  if (llm.ready && (QUESTION.test(raw.trim()) || raw.includes('?'))) { const b = await brainAnswer(raw, t); if (b !== undefined) return b; }
 
   // 8b) Curiosity: things it has learned, and new things it hasn't heard of.
   L.setExtraKnown([mem.kidName, mem.robotName, ...kidMem.pets.map((p) => p.name), ...kidMem.friends, kidMem.favFood, kidMem.favAnimal, kidMem.favToy]);
@@ -530,10 +536,12 @@ export async function converse(raw, opts = {}) {
 
   // 9) He mentioned something the robot knows about: chat about it.
   const topic = findTopic(t);
+  if (topic && llm.ready && Math.random() < 0.75) { const b = await brainAnswer(raw, t, `He is talking about ${topic}, one of his favourite subjects.`); if (b !== undefined) return b; }
   if (topic) return topicChat(topic, t);
   if (unknown) return startLearning(unknown, 0);
 
-  // 10) Didn't understand: react playfully, never say "error".
+  // 10) Didn't understand: the brain if it's running, otherwise react playfully (never say "error").
+  { const b = await brainAnswer(raw, t); if (b !== undefined) return b; }
   return fallback(t);
 }
 
@@ -644,9 +652,11 @@ async function handlePending(p, t, raw) {
       emote('laugh', 3000); B.wiggle();
       return line(P.amused(), 'happy');
     }
+    case 'llm': return brainAnswer(raw, t);
     case 'free': {
       const tpc = findTopic(t);
       if (tpc) noteTopic(tpc);
+      if (llm.ready) { const b = await brainAnswer(raw, t, `You had just asked him: "${p.q}". Reply to his answer warmly and naturally.`); if (b !== undefined) return b; }
       emote('happy', 2000);
       return line(p.reply(t), 'happy');
     }
@@ -702,6 +712,7 @@ async function handlePending(p, t, raw) {
       emote(pick(['joy', 'surprised', 'focused']), 0);
       if (p.turn >= 3) { await speak(fresh(st.react, 'pr'), { noBeeps: true }); emote('proud', 2500); SFX.tada(); return line(st.end, 'excited'); }
       const next = pick(['What happens next?', 'Your orders?', 'What do we do now?', 'What do you see?']);
+      if (llm.ready) { const b = await brainAnswer(raw, t, `You are playing a pretend game together. The story so far: ${p.q || ''}. Continue the story in one or two exciting sentences based on what he just said, then ask what happens next.`); if (b !== undefined) return setPending({ type: 'pretend', story: st, turn: p.turn + 1, q: (p.q || '') + ' ' + raw }); }
       await speak(`${fresh(st.react, 'pr')} ${next}`, { mood: 'excited' });
       return setPending({ type: 'pretend', story: st, turn: p.turn + 1 });
     }
@@ -750,6 +761,31 @@ async function topicChat(name, t) {
     return ask(pick(['Did you know that one?', 'Rather impressive, isn\'t it?', 'Interesting, no?']), 'curious', { type: 'free', reply: () => pick(['I have plenty more where that came from.', 'Ask me about it any time.', 'Knowledge is my favourite thing to share.']) });
   }
   return ask(`${cap(word)}. ${fresh(tp.questions, name + 'q')}`, 'curious', { type: 'free', reply: () => pick(tp.replies) });
+}
+
+// ---------- The offline brain (when it's running): open conversation the script can't handle ----------
+let inBrain = false;
+bus.on('said', ({ text }) => { if (!inBrain) noteTurn('assistant', text); });
+const QUESTION = /^(why|how|what|whats|what's|can|could|do|does|did|is|are|will|would|where|who|when|which|should|tell me|i wonder)\b/i;
+export async function brainAnswer(raw, t, note = '') {
+  if (!llm.ready || mem.settings.brain === false) return undefined;
+  const ctx = [];
+  if (note) ctx.push(note);
+  const e = encLookup(raw); if (e) ctx.push(`Facts about ${e.names[0]}: ${e.facts.join(' ')}`);
+  const k = L.findKnown(t); if (k && k.kind) ctx.push(`What he taught you about ${k.name}: ${L.recall(k)}.`);
+  inBrain = true;
+  let n = 0;
+  emote('thinking', 0);
+  const reply = await think(raw, { context: ctx.join(' '), onSentence: async (s) => {
+    if (n === 0) emote(moodOf(s) === 'sad' ? 'sad' : moodOf(s) === 'curious' ? 'curious' : 'happy', 0);
+    await speak(s, { mood: moodOf(s), noBeeps: n++ > 0, important: true });
+  } }).catch(() => null);
+  inBrain = false;
+  if (!reply) { emote('neutral', 0); return undefined; }
+  emote(moodOf(reply) === 'sad' ? 'sad' : 'happy', 2200);
+  Life.satisfy('curiosity', 0.1);
+  if (/\?\s*$/.test(reply)) return setPending({ type: 'llm', q: reply });
+  return true;
 }
 
 async function fallback(t) {

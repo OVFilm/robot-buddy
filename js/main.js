@@ -20,6 +20,7 @@ import * as B from './body.js';
 import { initWardrobe } from './costumes.js';
 import { startPerception } from './perceive.js';
 import { startReactions } from './perceive-talk.js';
+import { startBrainLink } from './llm.js';
 
 const canvas = document.getElementById('face');
 const face = new Face(canvas);
@@ -78,6 +79,7 @@ async function boot() {
   startBrain();
   setTimeout(startMeaning, 6000);   // meaning matcher (loads in the background)
   startReactions();
+  startBrainLink();   // the offline brain in Termux, if it's installed
   setTimeout(startPerception, 12000); // gestures + sound recognition (load after speech, to spread the work)
   startGames();
   if (needsSetup()) await showSetup();          // a parent types his name once

@@ -230,7 +230,7 @@ export function seasonalCostume(d) {
 }
 
 // ---------- voice: "put on your santa hat", "be a pirate", "make your cape blue", "take it off" ----------
-const WARDROBE = /(hat|costume|outfit|mask|cape|helmet|crown|ears|antlers|glasses|shades|spikes|patch|headband|dress)/;
+const WARDROBE = /\b(hat|hats|costume|costumes|outfit|mask|cape|helmet|crown|ears|antlers|glasses|shades|spikes|patch|headband|dress)\b/;
 export function detectCostume(t) {
   if (/ (take off|remove|lose|no more|get rid of|stop wearing|take your) /.test(t) && WARDROBE.test(t)) return 'off';
   if (/ (normal face|no costume|no hat|plain face) /.test(t)) return 'off';

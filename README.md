@@ -42,6 +42,10 @@ A swarm of glowing pixels that drifts like a hive and assembles into eyes (try i
 - Reading: "read this" with a page held up to the screen.
 - Encyclopedia: about 150 topics (everything it can see, plus trucks, dinosaurs, space, animals, weather, the body). "What is a volcano?", "tell me about Jupiter".
 
+## Offline brain (optional, recommended)
+A small language model (Llama 3.2 1B) runs in Termux on the same phone, with no internet. The script still handles reflexes, games, commands, costumes and feelings; the brain takes open questions, chit-chat, follow-ups and pretend play, using the encyclopedia and what it knows about Kaleb as background. A safety filter checks every sentence, and if the brain is off or slow, the robot uses its script.
+Install once in Termux: `curl -fsSL https://ovfilm.github.io/robot-buddy/brain/install.sh -o install.sh && bash install.sh`
+
 ## Listening
 - Open ears: no need to hold the screen. It answers when he says its name, when he talks right after it spoke (a follow-up, like a person), or when he's in front of the camera facing it. Words appear on screen as it hears them; what it says is captioned.
 - Answers given the instant it stops talking are no longer lost.
