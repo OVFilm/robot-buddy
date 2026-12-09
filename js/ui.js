@@ -170,6 +170,8 @@ function openParent() {
     <div class="status" id="pStatus">…</div>
     <div class="row">
       <button id="pConnect">${B.body.connected ? 'Body connected ✓' : 'Connect robot body'}</button>
+      <button class="ghost" id="pTestDrive">Test drive</button>
+      <button class="ghost" id="pTestNeck">Test neck</button>
       <button class="ghost" id="pClose">Close</button>
     </div>
 
@@ -278,6 +280,8 @@ function openParent() {
   $('parentCard').addEventListener('change', commit);
 
   $('pClose').onclick = () => { commit(); clearInterval(iv); $('parent').classList.add('hidden'); };
+  $('pTestDrive').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); await B.drive(0.4, 0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.drive(-0.4, -0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.wiggle(); };
+  $('pTestNeck').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); for (const a of [40, 140, 90]) { await B.servo('neck', a, 120); await new Promise((r) => setTimeout(r, 900)); } };
   $('pConnect').onclick = async () => {
     try { await B.connect({ choose: true }); $('pConnect').textContent = 'Body connected ✓'; }
     catch (e) { alert('Could not connect: ' + e.message); }
