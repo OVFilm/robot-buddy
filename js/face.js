@@ -63,6 +63,7 @@ export class Face {
     this.nextBlink = 2; this.nextSaccade = 0.5; this.nextGlance = 5;
     this.touch = null;
     this.quality = 1; this.slowFrames = 0;
+    this.cos = null; this.cosOffAt = 0; this.cosShift = 0; this.cosScale = 1;
     this.resize();
     this.build();
     addEventListener('resize', () => this.resize());
@@ -97,6 +98,17 @@ export class Face {
   dissolve() { this.formedT = 0; }
   assemble() { this.formedT = 1; }
   get assembled() { return this.formed > 0.9; }
+  // Costume: compiled pixel targets from costumes.js (null = none). Pixels fly in from the hive.
+  setCostume(c) {
+    const was = this.cos;
+    this.cos = c;
+    if (!c) { this.cosOffAt = this.T + 2.5; return; }
+    const ctr = this.centre();
+    for (const p of this.P) if (p.role === 'cos' && (!was || p.off)) {
+      const a = rand(0, 6.283), r = rand(0.5, 0.9) * this.U;
+      p.x = ctr.x + Math.cos(a) * r; p.y = ctr.y + Math.sin(a) * r * 0.7; p.vx = p.vy = 0; p.th = Math.random() * 0.3;
+    }
+  }
 
   // ---------- setup ----------
   resize() {
@@ -124,20 +136,21 @@ export class Face {
     for (let i = 0; i < 190; i++) add('ring', { k: i / 190 });
     for (let i = 0; i < 70; i++) add('glyph', { gi: i });
     for (let i = 0; i < 300; i++) add('amb', { amb: i });
+    for (let i = 0; i < 680; i++) add('cos', { ci: i, off: true });
   }
 
   // ---------- shapes ----------
   centre() {
     // Slow drift of the whole face over minutes so nothing burns into the screen.
-    return { x: this.W / 2 + Math.sin(this.T / 47) * this.W * 0.02, y: this.H * 0.43 + Math.sin(this.T / 61) * this.H * 0.015 };
+    return { x: this.W / 2 + Math.sin(this.T / 47) * this.W * 0.02, y: this.H * 0.43 + Math.sin(this.T / 61) * this.H * 0.015 + this.cosShift };
   }
   eyeBox(side) {
     const E = this.E, c = this.centre(), U = this.U;
-    const scale = (side < 0 ? (E.scaleL || 1) : (E.scaleR || 1)) * this.eyeSize * (1 + Math.sin(this.T * 1.6) * 0.012) * (1 + side * this.gaze.x * 0.07);
+    const scale = (side < 0 ? (E.scaleL || 1) : (E.scaleR || 1)) * this.eyeSize * this.cosScale * (1 + Math.sin(this.T * 1.6) * 0.012) * (1 + side * this.gaze.x * 0.07);
     let bounce = E.bounce ? Math.abs(Math.sin(this.T * 9)) * U * 0.012 : 0;
     let shake = E.shake ? Math.sin(this.T * 40) * U * 0.003 : 0;
     return { hw: U * 0.105 * E.w * scale, hh: U * 0.135 * E.h * scale,
-      cx: c.x + side * U * 0.19 * Math.max(1, this.eyeSize * 0.95) + this.gaze.x * U * 0.07 + shake, cy: c.y + E.y * U + this.gaze.y * U * 0.05 - bounce };
+      cx: c.x + side * U * 0.19 * this.cosScale * Math.max(1, this.eyeSize * 0.95) + this.gaze.x * U * 0.07 + shake, cy: c.y + E.y * U + this.gaze.y * U * 0.05 - bounce };
   }
   eyeTarget(p, side, out) {
     const E = this.E, { hw, hh, cx, cy } = this.eyeBox(side);
@@ -150,11 +163,15 @@ export class Face {
     } else if (E.shape === 'spiral') {
       const r = Math.min(1, Math.hypot(u, v) / 1.1), a = r * 9 + this.T * 4 * side + p.th * 0.6;
       x = cx + Math.cos(a) * r * hw; y = cy + Math.sin(a) * r * hh * 0.9;
+    } else if (this.cos?.eyes.shape === 'tri' && E.shape === 'eye' && !E.happy) {
+      // Jack-o'-lantern triangle eyes (blink squashes them).
+      const k = (v + 1) / 2, sh = 1 - this.blink * 0.85;
+      x = cx + u * hw * 1.1 * k; y = cy + v * hh * 0.85 * sh;
     } else {
       const e = Math.pow(Math.max(0, 1 - Math.abs(u) ** 4), 0.25);
       let top = cy - hh * e, bot = cy + hh * e;
       const inward = side < 0 ? u : -u;
-      const b = E.winkL && side < 0 ? 1 : this.blink;
+      const b = (E.winkL && side < 0) || (this.cos?.eyes.shutR && side > 0) ? 1 : this.blink;
       const lidT = lerp(E.lidT, 0.5, b), lidB = lerp(E.lidB, 0.5, b);
       top = Math.max(top, cy - hh + 2 * hh * lidT + E.tilt * hh * 0.45 * inward * (1 - b));
       bot = Math.min(bot, cy + hh - 2 * hh * lidB);
@@ -214,6 +231,15 @@ export class Face {
     out.x = gx + i * px + Math.sin(this.T * 2 + p.ph) * U * 0.001; out.y = gy + j * px + Math.sin(this.T * 1.5) * U * 0.004;
     return true;
   }
+  cosTarget(p, out) {
+    const cs = this.cos; if (!cs || p.ci >= cs.pts.length) return false;
+    const q = cs.pts[p.ci], c = this.centre(), U = this.U * this.cosScale;
+    let x = q.x, y = q.y;
+    if (q.fx === 'sway') x += Math.sin(this.T * 2.2 + q.y * 9) * 0.025 * Math.max(0, (q.y - q.top) / (q.h || 1));
+    const bounce = this.E.bounce ? -Math.abs(Math.sin(this.T * 9)) * 0.012 : 0;
+    this.rot(c.x + x * U + this.gaze.x * this.U * 0.025, c.y + (y + bounce) * U + this.gaze.y * this.U * 0.015, out);
+    return true;
+  }
   rot(x, y, out) {
     const c = this.centre(), cs = Math.cos(this.tilt), sn = Math.sin(this.tilt);
     out.x = c.x + (x - c.x) * cs - (y - c.y) * sn; out.y = c.y + (x - c.x) * sn + (y - c.y) * cs;
@@ -238,6 +264,10 @@ export class Face {
     const touch = this.touch, R = this.U * 0.11;
     for (const p of this.P) {
       if (p.role === 'amb' && p.amb >= ambLimit) { p.off = true; continue; }
+      if (p.role === 'cos') {
+        const need = this.cos ? p.ci < this.cos.pts.length : this.T < this.cosOffAt;
+        if (!need) { p.off = true; continue; }
+      }
       p.off = false;
       let has = false;
       if (p.th < this.formed) {
@@ -249,6 +279,7 @@ export class Face {
           case 'wave': has = this.waveTarget(p, tmp); break;
           case 'ring': has = this.ringTarget(p, tmp); break;
           case 'glyph': has = this.overlay ? this.glyphTarget(p, tmp) : false; break;
+          case 'cos': has = this.cosTarget(p, tmp); break;
         }
       }
       if (has) {
@@ -282,7 +313,17 @@ export class Face {
     this.gaze.x = lerp(this.gaze.x, gx, 0.25); this.gaze.y = lerp(this.gaze.y, gy, 0.25);
     this.tilt = lerp(this.tilt, (E.faceTilt || 0) + (this.listening ? 0.05 : 0), 0.06);
     if (this.rainbow) { const h = (T * 40) % 360, f = (n) => { const k = (n + h / 30) % 12; return 255 * (0.62 - 0.38 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; this.colour = [f(0), f(8), f(4)]; }
-    const target = E.tint || this.colour;
+    const target = E.tint || this.cos?.eyes.tint || this.colour;
+    // Make room for the costume: slide the face down / shrink it a little so a hat fits on screen.
+    let shiftT = 0, scaleT = 1;
+    if (this.cos) {
+      scaleT = this.cos.eyes.scale || 0.9;
+      const span = (this.cos.maxY - this.cos.minY) * this.U * scaleT, room = this.H - 16;
+      if (span > room) scaleT *= room / span;
+      const top = this.H * 0.43 + this.cos.minY * this.U * scaleT, bot = this.H * 0.43 + Math.max(this.cos.maxY, 0.3) * this.U * scaleT;
+      if (top < 16) shiftT = Math.min(16 - top, Math.max(0, this.H - 8 - bot));
+    }
+    this.cosShift = lerp(this.cosShift, shiftT, 0.05); this.cosScale = lerp(this.cosScale, scaleT, 0.05);
     this.tint = this.tint.map((c, i) => lerp(c, target[i], 0.06));
     this.glow = lerp(this.glow, E.glow * (this.talking ? 1.08 : 1), 0.08);
     this.dim = lerp(this.dim, this.dimT, 0.03);
@@ -305,14 +346,19 @@ export class Face {
     for (const p of this.P) {
       if (p.off) continue;
       let a, sz, ga;
-      if (p.free) { a = (asleep ? 0.2 : 0.4) * (0.55 + 0.45 * Math.sin(this.T * 2 + p.ph)); sz = px * 0.7 * p.sz; ga = 0.1; }
+      if (p.free) { a = (asleep ? 0.2 : 0.4) * (0.55 + 0.45 * Math.sin(this.T * 2 + p.ph)) * (p.role === 'cos' && !this.cos ? Math.max(0, (this.cosOffAt - this.T) / 2.5) : 1); sz = px * 0.7 * p.sz; ga = 0.1; }
       else if (p.role === 'ring') { a = this.listening ? 0.45 + this.level * 0.4 : 0.6; sz = px * 0.7; ga = 0.12; }
       else if (p.role === 'wave') { a = 0.8; sz = px * 0.75; ga = 0.12; }
       else if (p.role === 'glyph') { a = 0.85; sz = px * 0.9; ga = 0.1; }
+      else if (p.role === 'cos') {
+        const q = this.cos?.pts[p.ci]; a = 0.7; sz = px * 0.85; ga = 0.08;
+        if (q?.fx === 'flicker') a *= 0.6 + 0.4 * Math.abs(Math.sin(this.T * 11 + p.ph) * Math.sin(this.T * 4.3 + p.ph * 2));
+        if (q?.fx === 'twinkle') a *= 0.55 + 0.45 * Math.sin(this.T * 5 + p.ph);
+      }
       else if (p.role === 'browL' || p.role === 'browR') { a = 0.7 * this.glow; sz = px * 0.8; ga = 0.06; }
-      else { a = 0.62 * this.glow * (0.9 + 0.1 * Math.sin(this.T * 3 + p.ph)); sz = px * p.sz; ga = 0.045; }
+      else { a = 0.62 * this.glow * (0.9 + 0.1 * Math.sin(this.T * 3 + p.ph)) * (this.cos?.eyes.dim || 1); sz = px * p.sz; ga = 0.045; }
       a = clamp(a * dim, 0, 1);
-      const col = p.free ? base : (p.role === 'glyph' && this.overlay === 'blush' ? [255, 120, 170] : p.role === 'glyph' && this.overlay === 'tears' ? [120, 190, 255] : tr);
+      const col = p.role === 'cos' && !p.free && this.cos ? (this.cos.pts[p.ci]?.c || tr) : p.free ? base : (p.role === 'glyph' && this.overlay === 'blush' ? [255, 120, 170] : p.role === 'glyph' && this.overlay === 'tears' ? [120, 190, 255] : tr);
       const m = p.free ? 0.35 : 1;
       const r = lerp(base[0], col[0], m) | 0, g = lerp(base[1], col[1], m) | 0, b = lerp(base[2], col[2], m) | 0;
       if (glowOn) { ctx.fillStyle = `rgba(${r},${g},${b},${ga * dim})`; ctx.fillRect(p.x - sz * 1.4, p.y - sz * 1.4, sz * 2.8, sz * 2.8); }

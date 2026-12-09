@@ -17,6 +17,7 @@ import { brain, attachFace, startBrain, wakeUp, goToSleep, speak, emote } from '
 import { attachFaceToGames, startGames } from './games.js';
 import { setupTouch, setupPanel, setupParentMenu, needsSetup, showSetup } from './ui.js';
 import * as B from './body.js';
+import { initWardrobe } from './costumes.js';
 
 const canvas = document.getElementById('face');
 const face = new Face(canvas);
@@ -28,6 +29,7 @@ face.autoGaze = false;
 face.setColour(mem.settings.faceColour || [47, 230, 208]);
 face.setEyeSize(mem.settings.eyeSize || 1);
 if (mem.settings.rainbow) face.setRainbow(true);
+initWardrobe(face);
 vision.flipX = mem.settings.flipX ?? true;
 setVolume(mem.settings.volume);
 

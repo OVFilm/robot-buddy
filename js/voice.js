@@ -45,10 +45,21 @@ export function say(text, { pitch, rate } = {}) {
       bus.emit('talking', { on: false });
       resolve();
     };
-    u.onstart = () => { speaking = true; bus.emit('talking', { on: true }); };
+    let started = false;
+    u.onstart = () => { started = true; speaking = true; bus.emit('talking', { on: true }); bus.emit('saying', { text, words: [] }); };
+    u.onboundary = (e) => { if (e.name === 'word' || e.charIndex != null) bus.emit('sayWord', { text, i: e.charIndex }); };
     u.onend = finish;
     u.onerror = finish;
+    bus.emit('said', { text });
     speechSynthesis.speak(u);
+    // Some Android builds fire onend late or never; watch the engine directly so the robot
+    // starts listening the moment it stops talking (otherwise the first answer gets missed).
+    let quiet = 0;
+    const poll = setInterval(() => {
+      if (done) { clearInterval(poll); return; }
+      if (started && !speechSynthesis.speaking) { if (++quiet >= 2) { clearInterval(poll); finish(); } }
+      else quiet = 0;
+    }, 120);
     // Safety net in case onend never fires (happens on some Android builds).
     setTimeout(finish, 1500 + text.length * 110);
   });

@@ -14,6 +14,7 @@ import { COLOURS, applyColour } from './customize.js';
 import { resetFirstMeeting } from './onboarding.js';
 import { deleteInvention } from './tools.js';
 import { ears } from './ears.js';
+import { COSTUMES, compile } from './costumes.js';
 import { levelName } from './life.js';
 import * as B from './body.js';
 
@@ -102,6 +103,35 @@ bus.on('heard', ({ text, error }) => {
   el.textContent = msg; el.classList.remove('hidden');
   clearTimeout(heardTimer); heardTimer = setTimeout(() => el.classList.add('hidden'), 3500);
 });
+// Live transcript while he talks (words appear as it hears them, like an assistant would).
+bus.on('earsPartial', ({ text, waiting }) => {
+  const el = $('heard'); el.textContent = text + '…'; el.classList.remove('hidden'); el.classList.add('live');
+  clearTimeout(heardTimer); heardTimer = setTimeout(() => el.classList.add('hidden'), 2500);
+});
+bus.on('earsFinal', ({ text }) => {
+  const el = $('heard'); el.classList.remove('live');
+  if (!text) { el.classList.add('hidden'); return; }
+  el.textContent = `“${text}”`; clearTimeout(heardTimer); heardTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+});
+// Captions: what the robot says types itself out, word by word as it speaks.
+let capTimer = null, capTyper = null;
+bus.on('saying', ({ text }) => {
+  if (mem.settings.captions === false) return;
+  const el = $('caption'); if (!el) return;
+  clearInterval(capTyper); clearTimeout(capTimer);
+  const words = text.split(/\s+/); let i = 0;
+  el.textContent = ''; el.classList.remove('hidden');
+  const per = Math.max(90, Math.min(380, 60000 / (165 * (mem.settings.voiceRate || 1))));
+  capTyper = setInterval(() => { if (i >= words.length) { clearInterval(capTyper); return; } el.textContent += (i ? ' ' : '') + words[i++]; }, per);
+});
+bus.on('sayWord', ({ text, i }) => {
+  const el = $('caption'); if (!el || mem.settings.captions === false || i == null) return;
+  clearInterval(capTyper); const end = text.indexOf(' ', i + 1); el.textContent = text.slice(0, end < 0 ? text.length : end);
+});
+bus.on('talking', ({ on }) => {
+  if (on) return; const el = $('caption'); if (!el) return;
+  clearInterval(capTyper); clearTimeout(capTimer); capTimer = setTimeout(() => el.classList.add('hidden'), 1800);
+});
 
 // ---------- First-time setup ----------
 export function needsSetup() { return !mem.kidName; }
@@ -156,6 +186,10 @@ function openParent() {
       ${field('Face colour', `<select id="pColour">${Object.keys(COLOURS).map((c) => `<option value="${c}">${c}</option>`).join('')}</select>`)}
       ${field('Eye size', `<input type="range" id="pEyes" min="0.75" max="1.3" step="0.05" value="${s.eyeSize || 1}">`)}
     </div>
+    <div class="row">
+      ${field('Costume', `<select id="pCostume"><option value="">None</option>${Object.entries(COSTUMES).map(([k, c]) => `<option value="${k}" ${mem.costume?.id === k ? 'selected' : ''}>${c.name}</option>`).join('')}</select>`)}
+    </div>
+    <label><input type="checkbox" id="pAutoCos" ${s.autoCostume !== false ? 'checked' : ''}>Dress up for holidays on its own (Santa hat in December, pumpkin at Halloween…)</label>
     <button class="ghost" id="pMeet">Redo first meeting (he names it again)</button>
 
     <h3>Voice &amp; sound</h3>
@@ -183,6 +217,8 @@ function openParent() {
     <small>Known faces: ${mem.family.map((p) => p.name).join(', ') || 'none yet'}. Teach each person 2–3 times in different light for best results.</small><br>
     <label><input type="checkbox" id="pFlip" ${vision.flipX ? 'checked' : ''}>Flip left/right eye tracking (turn on if it looks the wrong way)</label>
     <label><input type="checkbox" id="pWake" ${s.wakeWord !== false ? 'checked' : ''}>Listen for its name ("Hey ${mem.robotName || 'robot'}"), offline on the phone</label>
+    <label><input type="checkbox" id="pOpenEars" ${s.openEars !== false ? 'checked' : ''}>Open ears: answer without its name when it just spoke or he's facing it</label>
+    <label><input type="checkbox" id="pCaptions" ${s.captions !== false ? 'checked' : ''}>Show captions of what it says</label>
     <label><input type="checkbox" id="pOffEars" ${s.offlineEars !== false ? 'checked' : ''}>Use offline speech recognition (off = use the phone's online speech service)</label>
     <button class="ghost" id="pForget">Forget all faces</button>
 
@@ -233,7 +269,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
-    s.wakeWord = $('pWake').checked; s.offlineEars = $('pOffEars').checked;
+    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);
@@ -298,6 +334,7 @@ function openParent() {
   $('pColour').value = curCol;
   $('pColour').onchange = () => applyColour($('pColour').value);
   $('pEyes').oninput = () => { s.eyeSize = +$('pEyes').value; getFace().setEyeSize(s.eyeSize); save(); };
+  $('pCostume').onchange = (e) => { const f = getFace(); const id = e.target.value || null; f?.setCostume(id ? compile(id) : null); mem.costume = { id, colour: null, by: 'kid', on: new Date().toDateString() }; save(); };
   $('pMeet').onclick = () => { resetFirstMeeting(); $('pMeet').textContent = 'Done: it will meet him again next time the app starts'; };
   $('pExport').onclick = async () => { try { await navigator.clipboard.writeText(exportMemory()); alert('Copied'); } catch (e) { prompt('Copy this:', exportMemory()); } };
   $('pReset').onclick = () => { if (confirm('Erase names, faces and settings?')) resetMemory(); };

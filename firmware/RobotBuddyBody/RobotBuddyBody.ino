@@ -17,12 +17,13 @@
     3. Board: "ESP32 Dev Module". Plug the car's board in with USB, pick its port, Upload.
     4. Open Serial Monitor at 115200 to see what it's doing.
 
-  BOARD VERSION — pick the one that matches the kit (photos will confirm):
-    V1: motor shield with a 74HC595 shift register (motor direction) + 2 PWM speed pins.
-    V2: motor driver board that the ESP32 talks to over a serial link (pins 16/17).
+  BOARD — confirmed from photos: ESP32-Max V1.1 + ACEBOTT-ESP32-Car-Shield-V2.0.
+    That shield drives the motors with a 74HC595 shift register (direction) and two L293DD
+    chips, speed on PWM pins — the shift-register method below (BOARD_V2 0).
+    BOARD_V2 1 is only for the other ACEBOTT kits whose motor board talks over serial (16/17).
 */
 
-#define BOARD_V2 1          // 1 = V2 serial motor driver board, 0 = V1 shift-register shield
+#define BOARD_V2 0          // 0 = shift-register shield (Kaleb's kit), 1 = serial motor driver board
 
 #include <Arduino.h>
 #include <BLEDevice.h>
@@ -37,11 +38,11 @@ const int IR_PIN      = 4;
 const int TRIG_PIN    = 13;
 const int ECHO_PIN    = 14;
 const int BUZZER_PIN  = 33;
-const int LINE_L_PIN  = 39;   // floor sensors (analog). High reading = no floor under it.
+const int LINE_L_PIN  = 35;   // floor sensors (analog). High reading = no floor under it.
 const int LINE_M_PIN  = 36;
-const int LINE_R_PIN  = 35;
+const int LINE_R_PIN  = 39;
 // Servo headers. The kit's own servo header is GPIO 25; the other two are set once we see the board.
-const int SERVO_PINS[3] = { 25, 26, 27 };   // 0 = neck, 1 = lift, 2 = act
+const int SERVO_PINS[3] = { 25, 26, 27 };   // 0 = neck (pans the ultrasonic "ears", pin 25 per ACEBOTT manual), 1 = lift, 2 = act (26/27: other servo-header slots, confirm on the bench)
 const char* SERVO_NAMES[3] = { "neck", "lift", "act" };
 
 #if !BOARD_V2

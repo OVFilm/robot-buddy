@@ -13,6 +13,12 @@ let model = null, rec = null, node = null, src = null, connectedStream = null;
 let muteUntil = 0;           // ignore audio while the robot itself is talking (so it doesn't hear itself)
 let waiter = null;           // a pending listenOnce()
 let lastPartial = '', lastWakeAt = 0;
+// Why the first answer used to get lost: if he answered the instant the robot finished talking,
+// his words were finished before the conversation had started waiting for them, so they were
+// thrown away. Now anything said after the robot stops talking is kept for a few seconds and
+// handed to the next listen. The robot also stops ignoring the mic the moment speech ends.
+let lastTalkOff = 0, unclaimed = null;
+export const earsState = { lastTalkOff: 0, hearing: false };
 
 // ---------- Sound-alike matching for the wake word ----------
 // A simple phonetic key so "sparkly"/"spar key" still count as "sparky", "caleb" as "kaleb".
@@ -75,7 +81,10 @@ export async function startEars() {
     ears.ready = true; ears.status = 'ready'; bus.emit('earsStatus', ears);
     attach(getMicStream() || await openMic());
     bus.on('micStream', (s) => attach(s));
-    bus.on('talking', ({ on }) => { muteUntil = on ? Infinity : performance.now() + 450; if (on) rec && rec.retrieveFinalResult(); });
+    bus.on('talking', ({ on }) => {
+      if (on) { muteUntil = Infinity; try { rec.retrieveFinalResult(); } catch (e) {} lastPartial = ''; unclaimed = null; }
+      else { muteUntil = performance.now() + 160; lastTalkOff = earsState.lastTalkOff = performance.now(); }
+    });
   } catch (e) {
     console.warn('offline ears failed', e);
     ears.status = 'failed'; ears.error = String(e && e.message || e); bus.emit('earsStatus', ears);
@@ -90,7 +99,6 @@ function attach(stream) {
   node = a.createScriptProcessor(4096, 1, 1);
   node.onaudioprocess = (ev) => {
     if (performance.now() < muteUntil) return;
-    if (!waiter && mem.settings.wakeWord === false) return;
     try { rec.acceptWaveform(ev.inputBuffer); } catch (e) {}
   };
   src.connect(node);
@@ -103,7 +111,9 @@ function attach(stream) {
 function onPartial(p) {
   if (!p || p === lastPartial) return;
   lastPartial = p;
-  if (waiter) { waiter.heardSomething = true; bus.emit('earsPartial', p); return; }
+  earsState.hearing = true;
+  bus.emit('earsPartial', { text: p, waiting: !!waiter });
+  if (waiter) { waiter.heardSomething = true; return; }
   // Wake word in the middle of an utterance: react right away, keep collecting the rest.
   if (findWake(p) !== null && performance.now() - lastWakeAt > 2500 && !wakePending) {
     wakePending = true;
@@ -113,7 +123,10 @@ function onPartial(p) {
 let wakePending = false;
 function onFinal(text) {
   lastPartial = '';
+  earsState.hearing = false;
   text = (text || '').trim();
+  if (/^(the|a|uh|um|huh|hm+|oh)$/.test(text)) text = '';   // lone filler / noise
+  bus.emit('earsFinal', { text });
   if (waiter) {
     if (!text) return;                 // ignore empty finals while waiting
     const w = waiter; waiter = null; clearTimeout(w.timer);
@@ -121,19 +134,29 @@ function onFinal(text) {
     return;
   }
   if (!text) { wakePending = false; return; }
-  const rest = findWake(text);
-  if (rest !== null && performance.now() - lastWakeAt > 2500) {
-    lastWakeAt = performance.now(); wakePending = false;
-    bus.emit('wake', { rest: rest.trim() });
-  } else wakePending = false;
+  // Nobody was waiting: keep it in case a conversation is about to ask for it.
+  unclaimed = { text, at: performance.now() };
+  let rest = findWake(text);
+  if (rest !== null && performance.now() - lastWakeAt < 2500) rest = null;
+  if (rest !== null) lastWakeAt = performance.now();
+  wakePending = false;
+  if (mem.settings.wakeWord === false && rest !== null) rest = null;
+  // The brain decides whether this was meant for the robot (its name, a follow-up, or he's looking at it).
+  bus.emit('utterance', { text, rest: rest === null ? null : rest.trim() });
 }
+// Take the kept words (used when the brain decides they were meant for the robot).
+export function claimUtterance() { const u = unclaimed; unclaimed = null; return u; }
 
 // Wait for the next thing said. Resolves {text} or {text:''} on silence/timeout.
 export function listenOnce(timeoutMs = 7000) {
   return new Promise((resolve) => {
     if (!ears.ready) { resolve({ text: '', error: 'not-ready' }); return; }
     if (waiter) { clearTimeout(waiter.timer); waiter.resolve({ text: '' }); }
-    const w = { resolve, heardSomething: false };
+    // He already answered (finished speaking just before we started waiting): use that.
+    if (unclaimed && performance.now() - unclaimed.at < 6000 && unclaimed.at >= lastTalkOff) {
+      const u = unclaimed; unclaimed = null; resolve({ text: u.text, alts: [u.text], cmd: null }); return;
+    }
+    const w = { resolve, heardSomething: !!lastPartial };
     const check = () => {
       // Give him longer once he's started talking.
       if (w.heardSomething) { w.timer = setTimeout(() => { if (waiter === w) { rec.retrieveFinalResult(); w.timer = setTimeout(() => { if (waiter === w) { waiter = null; resolve({ text: lastPartial || '' }); } }, 900); } }, 6000); return; }
@@ -144,3 +167,4 @@ export function listenOnce(timeoutMs = 7000) {
   });
 }
 export const earsReady = () => ears.ready;
+export const _test = { onFinal, onPartial, setTalkOff: () => { lastTalkOff = earsState.lastTalkOff = performance.now(); } };

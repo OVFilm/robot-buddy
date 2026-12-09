@@ -30,6 +30,16 @@ Kaleb's robot companion. The phone (Galaxy Note 10) is the robot's face and brai
 
 A swarm of glowing pixels that drifts like a hive and assembles into eyes (try it on its own at `face-lab.html`). Expressions are the same pixels flowing into new shapes; it blinks, glances, breathes and follows Kaleb with its eyes. No mouth: a voice waveform forms while it talks, a ring circles the face while it listens or thinks. Touching the face scatters the pixels.
 
+## Wardrobe
+23 costumes made of the same glowing pixels as the face: Santa hat, elf, reindeer antlers, snowman, jack-o'-lantern, witch, superhero mask and cape, pirate (with eye patch), crown, party hat, wizard, astronaut helmet, hard hat, garbage-crew gear, fire helmet, chef, cowboy, bunny ears, leprechaun, heart headband, maple leaf, sunglasses, dinosaur spikes.
+- It dresses for the season on its own (December rotates Santa/elf/reindeer/snowman, Santa on the 24th–25th; pumpkin and witch late October; party hat on New Year's and his birthday; bunny ears at Easter; maple leaf on Canada Day). Turn this off in the parent menu.
+- Kaleb can ask: "put on your Santa hat", "be a pirate", "dress up as a superhero", "dress up" (surprise), "make your cape blue", "what are you wearing", "take off your hat". His choice sticks until he changes it.
+
+## Listening
+- Open ears: no need to hold the screen. It answers when he says its name, when he talks right after it spoke (a follow-up, like a person), or when he's in front of the camera facing it. Words appear on screen as it hears them; what it says is captioned.
+- Answers given the instant it stops talking are no longer lost.
+- Hold-to-talk still works as a backup. Open ears and captions can be switched off in the parent menu.
+
 ## First meeting (Christmas morning)
 
 The parent setup only asks for Kaleb's name. The first time the robot wakes up, it comes online in front of him and asks him to name it, pick its colour (it changes colour right there) and choose what to call him. If you test it beforehand, use **Redo first meeting** in the parent menu on Christmas Eve.

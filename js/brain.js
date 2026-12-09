@@ -10,6 +10,7 @@ import { vision } from './vision.js';
 import { battery, isBedtime, pauseMic } from './senses.js';
 import * as B from './body.js';
 import { talk, shouldChat, chatActivity } from './chat.js';
+import { findWake, claimUtterance } from './ears.js';
 
 export const brain = {
   state: 'off',          // off | awake | asleep | night
@@ -610,14 +611,33 @@ export function startBrain() {
   bus.on('command', ({ cmd }) => doCommand(cmd));
   // Wake word: "Hey Sparky…" (offline ears). React instantly, then handle whatever came after the name.
   bus.on('wakeHeard', () => { if (brain.onboarding || brain.chatting || brain.busyTool) return; face.setListening(true); SFX.chirp(); emote('curious', 0); });
-  bus.on('wake', async ({ rest }) => {
-    if (brain.onboarding || brain.busyTool) return;
-    if (brain.chatting) return;               // already in a conversation; the conversation hears it
+  // Open ears: it hears him without the screen being held. Something said counts as meant for the
+  // robot when it has its name in it, when it comes right after the robot spoke (a follow-up, like
+  // a person would), or when he's in front of the camera looking at it.
+  bus.on('said', ({ text }) => { brain.lastSaidText = text; });
+  bus.on('talking', ({ on }) => { if (!on) brain.lastSpokeAt = performance.now(); });
+  const addressed = (text) => {
+    if (mem.settings.openEars === false) return false;
+    const now = performance.now(), since = now - (brain.lastSpokeAt || -1e9);
+    const asked = /\?\s*$/.test(brain.lastSaidText || '');
+    if (since < (asked ? 11000 : 6000)) return true;                 // follow-up to what it just said
+    if (vision.face && (vision.face.size == null || vision.face.size > 0.12)) return text.split(' ').length >= 2;   // he's right there, facing it
+    return false;
+  };
+  bus.on('earsPartial', ({ text, waiting }) => {
+    if (waiting || brain.onboarding || brain.busyTool || brain.chatting || brain.state !== 'awake') return;
+    if (findWake(text) !== null || addressed(text)) { face.setListening(true); if (vision.face) face.autoGaze = false; face.look(0, 0); }
+  });
+  bus.on('utterance', async ({ text, rest }) => {
+    if (brain.onboarding || brain.busyTool || brain.chatting) return;   // a conversation picks it up itself
+    const forMe = rest !== null || (brain.state === 'awake' && addressed(text));
+    if (!forMe) { face.setListening(false); return; }
+    claimUtterance();
     face.setListening(false);
     if (brain.state !== 'awake') await wakeUp();
     interacted(0.15);
-    emote('happy', 0); hud('Voice command');
-    talk({ firstText: rest || '' });
+    emote('happy', 0); hud(rest !== null ? 'Voice command' : 'Heard you');
+    talk({ firstText: rest !== null ? rest : text });
   });
   bus.on('talkRequest', async () => { if (brain.onboarding) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
   bus.on('talking', ({ on }) => face.setTalking(on));

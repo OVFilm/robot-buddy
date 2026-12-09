@@ -1,6 +1,7 @@
 // "Listen first, then decide": before treating what Kaleb says as the answer to a question,
 // check what he actually meant. A request gets done; "what?" repeats; "I don't know" moves on.
 import { detectCustomize } from './customize.js';
+import { detectCostume } from './costumes.js';
 import { detectTool } from './tools.js';
 import { detectSkill } from './skills.js';
 
@@ -20,6 +21,7 @@ export function metaIntent(t) {
 // A request that should be carried out even in the middle of a question.
 export function requestIntent(t) {
   const c = detectCustomize(t); if (c) return 'customize:' + c;
+  const cs = detectCostume(t); if (cs) return 'customize:costume';
   const tl = detectTool(t); if (tl) return 'tool:' + tl;
   const s = detectSkill(t); if (s) return 'skill:' + s;
   if (has(t, 'im sad', 'i feel sad', 'crying', 'im scared', 'i am scared', 'nightmare', 'im hurt', 'ouch', 'owie')) return 'feeling';

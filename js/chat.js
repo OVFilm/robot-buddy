@@ -14,6 +14,7 @@ import { tryCustomize, colourIn, applyColour } from './customize.js';
 import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
+import { tryCostume } from './costumes.js';
 import * as Life from './life.js';
 import { addr, Addr, P } from './persona.js';
 import { hud } from './hud.js';
@@ -273,7 +274,7 @@ export async function converse(raw, opts = {}) {
     return line(pick([`I care about you very much too, ${K()}.`, 'That means a great deal to me. You\'re my favourite human, by a wide margin.', `And you're mine, ${K()}. Best engineer I know.`]), 'happy');
   }
   if (has(t, 'hug', 'cuddle')) { emote('love', 3000, 'blush'); return line('Hug accepted. Mind the corners, I\'m a bit angular.'); }
-  if (has(t, 'youre funny', 'you are funny', 'youre silly', 'you are silly', 'youre cool', 'you are cool', 'youre smart', 'you are smart', 'youre cute', 'you are cute', 'good robot', 'good job')) {
+  if (/ (you re|youre|you are|ur) (so |super |really |very |the )?(cool|awesome|amazing|great|smart|funny|silly|cute|the best|epic|clever) /.test(t) || has(t, 'youre funny', 'you are funny', 'youre silly', 'you are silly', 'youre cool', 'you are cool', 'youre smart', 'you are smart', 'youre cute', 'you are cute', 'good robot', 'good job')) {
     emote('happy', 2500, 'blush'); return line(pick(['Thank you. I do try.', 'Very kind of you to say.', 'I learned from the best. That would be you.']), 'happy');
   }
   if (has(t, 'stupid', 'dumb', 'bad robot', 'i hate you', 'youre mean', 'shut up')) {
@@ -335,6 +336,9 @@ export async function converse(raw, opts = {}) {
     return ask(`${cap(x)}? ${Life.opinionLine(x, o)} Do you like ${x}?`, 'curious', { type: 'yesno', yes: o === 'dislike' ? 'Fair enough. We can disagree. That\'s allowed.' : 'Excellent. We agree.', no: o === 'dislike' ? 'Ha. We agree, then.' : 'Interesting. We\'ll have to agree to disagree.' });
   }
 
+  // 6a) Wardrobe: "put on your Santa hat", "be a pirate", "make your cape blue".
+  const cos = await tryCostume(t, { speak: (x) => speak(x, { mood: 'happy' }), emote });
+  if (cos) return true;
   // 6b) Assistant skills: explanations, timers, weather, status, spelling, protocols.
   const tl = await tryTool(t, raw, ask);
   if (tl !== undefined) return tl;
@@ -513,7 +517,7 @@ export async function converse(raw, opts = {}) {
   // 8c) Meaning matcher: no keyword fit, so compare what he meant with everything it knows how to do.
   if (!opts.fromMeaning && meaning.ready) {
     const u = await understand(raw);
-    if (u) { hud(`Understood: ${u.say}`, 2200); return converse(u.say, { fromMeaning: true }); }
+    if (u) { hud(`Intent match ${Math.round(u.score * 100)}% · ${u.say}`, 2600); return converse(u.say, { fromMeaning: true }); }
   }
 
   // 9) He mentioned something the robot knows about: chat about it.
@@ -1031,7 +1035,12 @@ export async function talk({ robotFirst = false, opener = null, firstText = null
         break;
       }
       misses = 0;
-      expect = await converse(r.alts?.[0] || r.text);
+      // A short, visible "thinking" beat: it processed what he said rather than firing back a canned line.
+      const said = r.alts?.[0] || r.text;
+      bus.emit('thinking', { on: true, ms: 900 });
+      await sleep(Math.min(650, 220 + said.split(' ').length * 45));
+      bus.emit('thinking', { on: false });
+      expect = await converse(said);
     }
   } finally {
     inTalk = false;
