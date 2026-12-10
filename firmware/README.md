@@ -5,7 +5,7 @@ The phone is the brain; this sketch runs on the ACEBOTT car's ESP32 and does the
 ## One-time setup (Arduino IDE)
 1. Install the Arduino IDE (arduino.cc).
 2. **Tools → Board → Boards Manager**: search **esp32**, install **esp32 by Espressif** (3.x).
-3. **Tools → Manage Libraries**: install **IRremote** (Armin Joachimsmeyer) and **ESP32Servo** (Kevin Harrington).
+3. **Tools → Manage Libraries**: install **IRremote** (Armin Joachimsmeyer).
 4. Open `RobotBuddyBody/RobotBuddyBody.ino`.
 5. Already set for Kaleb's kit (ESP32-Max V1.1 + Car Shield V2.0): `BOARD_V2 0`, one servo on pin 25. Nothing to change.
    On Windows, if no port shows up, install the CH340 USB driver (the board's USB chip is a CH340C).
