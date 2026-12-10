@@ -13,7 +13,7 @@
 
   Arduino IDE setup (one time):
     1. Boards Manager: install "esp32" by Espressif (version 3.x).
-    2. Library Manager: install "IRremote" (by Armin Joachimsmeyer) and "ESP32Servo" (by Kevin Harrington).
+    2. Library Manager: install "IRremote" (by Armin Joachimsmeyer). (ESP32Servo is no longer needed.)
     3. Board: "ESP32 Dev Module". Plug the car's board in with USB, pick its port, Upload.
     4. Open Serial Monitor at 115200 to see what it's doing.
 
@@ -31,7 +31,6 @@
 #include <BLEUtils.h>
 #include <BLE2902.h>
 #include <IRremote.hpp>
-#include <ESP32Servo.h>
 
 // ---------------- Pins (ACEBOTT QD001 / ESP32-Max) ----------------
 const int IR_PIN      = 4;
@@ -50,6 +49,9 @@ const char* SERVO_NAMES[3] = { "neck", "lift", "act" };
 // V1 shield: 74HC595 for direction, two PWM pins for left/right speed.
 const int SR_DATA = 5, SR_CLOCK = 18, SR_LATCH = 17, SR_EN = 16;
 const int PWM_LEFT = 19, PWM_RIGHT = 23;
+// Fixed PWM channels so the motors, servo and buzzer never share a hardware timer
+// (channels 2n and 2n+1 share one; a clash makes wheels twitch and the servo jump).
+const int CH_LEFT = 0, CH_RIGHT = 1, CH_SERVO0 = 4, CH_BUZZER = 6;
 // Direction bits in the shift register (worked out from ACEBOTT's own move patterns):
 //   front-left fwd 0x80 / back 0x40, rear-left fwd 0x20 / back 0x10,
 //   front-right fwd 0x02 / back 0x04, rear-right fwd 0x01 / back 0x08.
@@ -100,7 +102,6 @@ int lastDistance = -1;
 uint32_t lastDistFull = 0;
 
 // Servos move smoothly toward a target at a set speed (degrees per second).
-Servo servos[3];
 float servoPos[3] = { 90, 90, 90 };
 float servoTarget[3] = { 90, 90, 90 };
 float servoSpeed[3] = { 120, 120, 120 };
@@ -122,8 +123,8 @@ void shiftDir(uint8_t bits) {
 void motorsBegin() {
   pinMode(SR_DATA, OUTPUT); pinMode(SR_CLOCK, OUTPUT); pinMode(SR_LATCH, OUTPUT); pinMode(SR_EN, OUTPUT);
   digitalWrite(SR_EN, LOW);  // enable outputs (active low)
-  ledcAttach(PWM_LEFT, 1000, 10);
-  ledcAttach(PWM_RIGHT, 1000, 10);
+  ledcAttachChannel(PWM_LEFT, 1000, 10, CH_LEFT);
+  ledcAttachChannel(PWM_RIGHT, 1000, 10, CH_RIGHT);
   shiftDir(0);
 }
 // Small yellow gear motors won't start below roughly half power (they just hum),
@@ -207,15 +208,21 @@ void drive(float l, float r, uint32_t ms) {
 // ================================================================
 // Servos
 // ================================================================
+// Angle 0-180 -> pulse 500-2400 us inside a 20 ms frame (14-bit = 16384 steps).
+void servoWrite(int i, float deg) {
+  if (!servoAttached[i]) return;
+  deg = constrain(deg, 0, 180);
+  float us = 500 + (2400 - 500) * deg / 180.0;
+  ledcWrite(SERVO_PINS[i], (uint32_t)(us * 16384.0 / 20000.0));
+}
 void servoAttach(int i) {
   if (i >= SERVO_COUNT || servoAttached[i]) return;
-  servos[i].setPeriodHertz(50);
-  servos[i].attach(SERVO_PINS[i], 500, 2400);
-  servos[i].write((int)servoPos[i]);
+  ledcAttachChannel(SERVO_PINS[i], 50, 14, CH_SERVO0 + i);   // 50 Hz servo pulses, own timer
   servoAttached[i] = true;
+  servoWrite(i, servoPos[i]);
 }
 void servoRelaxAll() {
-  for (int i = 0; i < 3; i++) if (servoAttached[i]) { servos[i].detach(); servoAttached[i] = false; }
+  for (int i = 0; i < 3; i++) if (servoAttached[i]) { ledcDetach(SERVO_PINS[i]); servoAttached[i] = false; }
 }
 void servoStep() {
   uint32_t now = millis();
@@ -228,7 +235,7 @@ void servoStep() {
     float maxStep = servoSpeed[i] * dt;
     if (fabs(diff) <= maxStep) servoPos[i] = servoTarget[i];
     else servoPos[i] += diff > 0 ? maxStep : -maxStep;
-    servos[i].write((int)(servoPos[i] + 0.5));
+    servoWrite(i, servoPos[i]);
   }
 }
 int servoIndex(const String& name) {
@@ -261,8 +268,15 @@ bool noFloorAhead() {
 // ================================================================
 // Buzzer (little beeps for no-phone mode)
 // ================================================================
+uint32_t beepUntil = 0;
+bool buzzerReady = false;
 void beep(int freq, int ms) {
-  tone(BUZZER_PIN, freq, ms);
+  if (!buzzerReady) { ledcAttachChannel(BUZZER_PIN, 2000, 10, CH_BUZZER); buzzerReady = true; }
+  ledcWriteTone(BUZZER_PIN, freq);
+  beepUntil = millis() + ms;
+}
+void beepStep() {
+  if (beepUntil && millis() >= beepUntil) { ledcWriteTone(BUZZER_PIN, 0); beepUntil = 0; }
 }
 
 // ================================================================
@@ -447,11 +461,9 @@ void setup() {
   pinMode(TRIG_PIN, OUTPUT);
   pinMode(ECHO_PIN, INPUT);
   analogReadResolution(12);
-  ESP32PWM::allocateTimer(0);
-  ESP32PWM::allocateTimer(1);
   IrReceiver.begin(IR_PIN, DISABLE_LED_FEEDBACK);
   bleBegin();
-  beep(1200, 80); delay(100); beep(1800, 120);
+  beep(1200, 80); delay(85); beepStep(); delay(20); beep(1800, 120); delay(125); beepStep();
   Serial.println("Ready. Waiting for the phone.");
 }
 
@@ -460,6 +472,7 @@ void loop() {
   drainRx();
   handleIr();
   servoStep();
+  beepStep();
 
   // --- Safety: the phone went quiet -> stop (unless the IR remote is driving right now).
   bool irDriving = irDriveUntil && now < irDriveUntil;
