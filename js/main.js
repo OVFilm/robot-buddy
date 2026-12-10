@@ -8,6 +8,7 @@ import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
 import { Creature, CREATURE_FILES } from './creature.js';
+import { SolidEyes } from './eyes.js';
 import { audioCtx, setVolume, SFX } from './sound.js';
 import { setMicStream, say } from './voice.js';
 import { bus as _bus } from './bus.js';
@@ -35,7 +36,9 @@ const DROID = (mem.settings.mode || 'droid') !== 'talk';
 
 const canvas = document.getElementById('face');
 // Lumi (the drawn creature) by default; the old pixel-eyes face is still there as a setting.
-const face = mem.settings.character === 'pixels' ? new Face(canvas) : new Creature(canvas);
+// Droid mode: solid Cozmo-style eyes (or the original pixel eyes from the parent menu).
+// Talking mode keeps Lumi, the drawn creature.
+const face = mem.settings.character === 'pixels' ? new Face(canvas) : DROID && mem.settings.character !== 'lumi' ? new SolidEyes(canvas) : new Creature(canvas);
 attachFace(face);
 attachFaceToGames(face);
 face.set('asleep');

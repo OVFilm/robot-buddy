@@ -186,6 +186,12 @@ function openParent() {
     <div class="row">
       ${field('How Lumi behaves', `<select id="pMode"><option value="droid" ${(s.mode || 'droid') !== 'talk' ? 'selected' : ''}>Droid: babble, antics and picture-button games (recommended)</option><option value="talk" ${s.mode === 'talk' ? 'selected' : ''}>Talking (experimental conversation)</option></select>`)}
     </div>
+    <div class="row">
+      ${field('Face', `<select id="pFace"><option value="eyes" ${!s.character || s.character === 'eyes' ? 'selected' : ''}>Solid droid eyes</option><option value="pixels" ${s.character === 'pixels' ? 'selected' : ''}>Pixel eyes (original)</option><option value="lumi" ${s.character === 'lumi' ? 'selected' : ''}>Lumi creature</option></select>`)}
+      ${field('Voice for its words', `<select id="pWVoice"><option value="">Automatic (friendly voice)</option>${speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).map((v) => `<option ${s.wordVoice === v.name ? 'selected' : ''}>${v.name}</option>`).join('')}</select>`)}
+      ${field('Word pitch', `<input type="range" id="pWPitch" min="0.8" max="2" step="0.05" value="${s.wordPitch ?? 1.35}">`)}
+      <button class="ghost" id="pWTest">Test words</button>
+    </div>
     <label><input type="checkbox" id="pDWheels" ${s.droidWheels !== false ? 'checked' : ''}>Use the wheels in antics and games (little scoots, chase, searching)</label>
     <label><input type="checkbox" id="pDWords" ${s.lumiWords !== false ? 'checked' : ''}>Lumi says a few real words (his name, counting, "found you!")</label>
     <div class="row">
@@ -296,12 +302,14 @@ function openParent() {
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
     s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.turntableFlip = $('pTTFlip').checked; s.turntableReconnect = $('pTTRecon').checked;
     s.droidWheels = $('pDWheels').checked; s.lumiWords = $('pDWords').checked; s.droidSpeed = +$('pDSpeed').value; s.redLightSense = +$('pDSense').value;
-    const newMode = $('pMode').value;
-    if (newMode !== (s.mode || 'droid')) { s.mode = newMode; save(); location.reload(); return; }
+    s.wordVoice = $('pWVoice').value; s.wordPitch = +$('pWPitch').value;
+    const newMode = $('pMode').value, newFace = $('pFace').value;
+    if (newMode !== (s.mode || 'droid') || newFace !== (s.character || 'eyes')) { s.mode = newMode; s.character = newFace; save(); location.reload(); return; }
     save();
   };
   $('parentCard').addEventListener('change', commit);
 
+  $('pWTest').onclick = () => { commit(); import('./droidvoice.js').then((V) => V.robotWord(`Hi ${mem.kidName || 'buddy'}! Found you!`, mem.settings)); };
   $('pClose').onclick = () => { commit(); clearInterval(iv); $('parent').classList.add('hidden'); };
   $('pTestDrive').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); await B.drive(0.4, 0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.drive(-0.4, -0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.wiggle(); };
   $('pTestNeck').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); for (const a of [40, 140, 90]) { await B.servo('neck', a, 120); await new Promise((r) => setTimeout(r, 900)); } };

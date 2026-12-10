@@ -7,6 +7,7 @@ import { EXPRESSIONS } from './face.js';
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
+function hsl(h) { const f = (n) => { const k = (n + h / 30) % 12; return 255 * (0.55 - 0.45 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return [f(0), f(8), f(4)]; }
 const BASE = { w: 1, h: 1, lidT: 0.06, lidB: 0.04, tilt: 0, happy: 0, y: 0, scaleL: 1, scaleR: 1, faceTilt: 0, glow: 1, heart: 0, spiral: 0, winkL: 0 };
 const NUM = Object.keys(BASE);
 
@@ -31,7 +32,9 @@ export class SolidEyes {
     this.gaze = { x: 0, y: 0 }; this.gazeT = { x: 0, y: 0 }; this.autoGaze = true;
     this.blink = 0; this.blinkT = 0; this.nextBlink = 2; this.nextSaccade = 0.5; this.nextGlance = 5;
     this.talking = false; this.amp = 0; this.dim = 1; this.dimT = 1; this.formed = 0; this.formedT = 0;
-    this.t = 0; this.pose = null; this.squash = 0;
+    this.t = 0; this.pose = null; this.squash = 0; this.eyeSize = 1;
+    this.holo = null; this.holoOut = {}; this.mini = 0; this.holoScan = 0; this.cos = null; this.cosLayer = null;
+    this.pos = { x: 0, y: 0, k: 1 };   // where the pair of eyes sits (offset from centre) and how big
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
@@ -42,13 +45,24 @@ export class SolidEyes {
   setTalking(on) { this.talking = on; }
   setDim(v) { this.dimT = clamp(v, 0.15, 1); }
   setColour(rgb) { if (rgb) this.colour = rgb.slice(0, 3); }
-  setListening() {} setThinking() {} setLevel() {} setEyeSize() {} setRainbow() {} setHolo() {} setCostume() {}
+  setListening() {} setThinking() {} setLevel() {}
+  setEyeSize(f) { this.eyeSize = clamp(f || 1, 0.75, 1.3); }
+  setRainbow(on) { this.rainbow = on; }
+  // Hologram: { tick(T) -> {x, y, a, c, n, labels} }. The eyes shrink off to the side while it's up.
+  setHolo(h) { this.holo = h; this.holoT0 = this.t; this.holoOut = {}; }
+  // Costume: compiled points from costumes.js, drawn as glowing dots around the eyes.
+  setCostume(c) { this.cos = c; this.cosLayer = null; }
   assemble() { this.formedT = 1; }
   dissolve() { this.formedT = 0; }
   // Whole-face moves: bounce, shiver, spin (dizzy roll), scan (look all around), droop, pop.
-  act(name, secs = 1.5) { this.pose = { name, t0: this.t, until: this.t + secs }; }
+  act(name, secs = 1.5, opt = {}) { this.pose = { name, t0: this.t, until: this.t + secs, ...opt }; }
   endAct() { this.pose = null; }
-  hit() { return true; }
+  // Was this screen point on (or near) the eyes?
+  hit(px, py) { const b = this.box; return !!b && px > b.x0 - 40 && px < b.x1 + 40 && py > b.y0 - 40 && py < b.y1 + 40; }
+  // Used by games to place things relative to the eyes.
+  get x() { return this.box ? (this.box.x0 + this.box.x1) / 2 : this.W / 2; }
+  get y() { return this.box ? (this.box.y0 + this.box.y1) / 2 : this.H / 2; }
+  get s() { return 0.4; }
   resize() {
     const d = devicePixelRatio || 1;
     this.W = innerWidth; this.H = innerHeight;
@@ -56,6 +70,17 @@ export class SolidEyes {
     this.cv.style.width = this.W + 'px'; this.cv.style.height = this.H + 'px';
     this.ctx.setTransform(d, 0, 0, d, 0, 0);
     this.off.width = this.W * d; this.off.height = this.H * d; this.octx.setTransform(d, 0, 0, d, 0, 0);
+    this.U = Math.min(this.W, this.H * 1.6) * 0.62 + Math.min(this.W, this.H) * 0.38;
+    this.cosLayer = null;
+  }
+  // The costume, drawn once as glowing dots (re-drawn when it changes or the screen turns).
+  rasterCostume() {
+    const c = this.cos, U = this.U, d = devicePixelRatio || 1, S = Math.ceil(U * 1.2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S * d;
+    const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
+    const r = Math.max(1.6, U * 0.0055);
+    for (const q of c.pts) { const [cr, cg, cb] = q.c; x.fillStyle = `rgb(${cr},${cg},${cb})`; x.beginPath(); x.arc(S / 2 + q.x * U, S / 2 + q.y * U, r, 0, 6.283); x.fill(); }
+    this.cosLayer = { cv, S };
   }
 
   life(dt) {
@@ -75,6 +100,25 @@ export class SolidEyes {
     if (P && P.name === 'scan') { const q = t - P.t0; gx = Math.sin(q * 2.2); gy = -0.1; }
     // Eyes jump to where they look (saccades), they don't drift.
     this.gaze.x = lerp(this.gaze.x, gx, 0.35); this.gaze.y = lerp(this.gaze.y, gy, 0.35);
+    // Where the eyes go for whole-face moves (fractions of the screen), and how big.
+    let px = 0, py = 0, pk = 1, pr = 0.12;
+    if (P) {
+      const q = t - P.t0;
+      if (P.name === 'zoom') { px = Math.sin(q * 5) * 0.32; py = Math.sin(q * 10) * 0.06; pk = 0.75; pr = 0.3; }
+      else if (P.name === 'hide') { py = 1.2; pr = 0.15; }
+      else if (P.name === 'peek') { px = (P.side > 0 ? 0.47 : -0.47); py = (P.y ?? 0.45) - 0.41; pk = 0.8; pr = 0.25; }
+      else if (P.name === 'faint') { py = 0.25; pk = 0.85; }
+      else if (P.name === 'close') { pk = 1.3; }
+      else if (P.name === 'far') { pk = 0.55; }
+      else if (P.name === 'at') { px = P.x - 0.5; py = P.y - 0.41; pk = 0.6; pr = 0.3; }
+      else if (P.name === 'away') { px = 0.12; pk = 0.85; }
+    }
+    if (this.holo) { px = -0.3; py = -0.05; pk = 0.55; }
+    this.pos.x = lerp(this.pos.x, px, pr); this.pos.y = lerp(this.pos.y, py, pr); this.pos.k = lerp(this.pos.k, pk, 0.12);
+    if (P && P.name === 'zoom') this.gazeT.x = clamp(Math.cos((t - P.t0) * 5) * 2, -1, 1);
+    if (this.holo) { try { this.holoOut = this.holo.tick(t - this.holoT0, this.holoOut) || this.holoOut; } catch (e) { console.warn('hologram', e); this.holo = null; } }
+    this.holoScan = (this.holoScan + dt * 0.35) % 1.3;
+    if (this.rainbow && Math.floor(t * 8) !== this.lastHue) { this.lastHue = Math.floor(t * 8); const h = (t * 50) % 360; this.colour = hsl(h); }
     this.amp = lerp(this.amp, this.talking ? (Math.sin(t * 22) * 0.5 + 0.5) * rand(0.5, 1) : 0, 0.3);
     this.squash = Math.max(0, this.squash - dt * 3);
     this.dim = lerp(this.dim, this.dimT, 0.05);
@@ -102,9 +146,11 @@ export class SolidEyes {
     // Lids and the happy curve are cut out of the shape.
     c.globalCompositeOperation = 'destination-out';
     const wink = side < 0 ? E.winkL : 0;
-    const shut = Math.max(this.blink, this.expr === 'asleep' ? 1 : 0, wink);
+    const away = this.pose && this.pose.name === 'away' ? 1 : 0;
+    const patch = side > 0 && this.cos?.eyes?.shutR ? 1 : 0;
+    const shut = Math.max(this.blink, this.expr === 'asleep' ? 1 : 0, wink, away, patch);
     const top = cy - h / 2, bot = cy + h / 2;
-    const lidT = clamp(E.lidT + (0.5 - E.lidT) * shut, 0, 0.52), lidB = clamp(E.lidB + (0.5 - E.lidB) * shut, 0, 0.52);
+    const lidT = clamp(E.lidT + (0.5 - E.lidT) * shut, 0, 0.465), lidB = clamp(E.lidB + (0.5 - E.lidB) * shut, 0, 0.465);   // shut eyes leave a glowing line
     const inner = side < 0 ? 1 : -1;            // which way is toward the nose
     const yIn = top + lidT * h + E.tilt * 0.22 * h, yOut = top + lidT * h - E.tilt * 0.22 * h;
     const xIn = cx + inner * w * 0.6, xOut = cx - inner * w * 0.6;
@@ -124,13 +170,16 @@ export class SolidEyes {
     let ox = 0, oy = 0, rot = E.faceTilt;
     if (P?.name === 'bounce') oy -= Math.abs(Math.sin(q * 9)) * H * 0.08;
     if (P?.name === 'shiver' || this.T.shake) ox += Math.sin(this.t * 60) * 3;
-    if (P?.name === 'spin') rot += q * 9;
+    if (P?.name === 'spin' || P?.name === 'tail') rot += q * 9;
+    if (P?.name === 'faint') rot += Math.min(1, q * 3) * 1.35 * (P.dir || 1);
     if (P?.name === 'droop') oy += Math.min(1, q) * H * 0.08;
     if (this.T.bounce) oy -= Math.abs(Math.sin(this.t * 10)) * H * 0.03;
     const sq = this.squash, sx = 1 + sq * 0.12, sy = 1 - sq * 0.1;
-    const ew = H * 0.3 * E.w * sx, eh = H * 0.42 * E.h * sy * (1 + this.amp * 0.06);
-    const gap = H * 0.19;
-    const cx = W / 2 + this.gaze.x * W * 0.09 + ox, cy = H * 0.41 + this.gaze.y * H * 0.08 + E.y * H + oy;
+    const K = this.pos.k * this.eyeSize;
+    const ew = H * 0.3 * E.w * sx * K, eh = H * 0.42 * E.h * sy * (1 + this.amp * 0.06) * K;
+    const gap = H * 0.19 * this.pos.k;
+    const cx = W / 2 + this.pos.x * W + this.gaze.x * W * 0.09 * this.pos.k + ox, cy = H * 0.41 + this.pos.y * H + this.gaze.y * H * 0.08 + E.y * H + oy;
+    this.box = { x0: cx - gap - ew, x1: cx + gap + ew, y0: cy - eh / 2, y1: cy + eh / 2 };
     octx.save(); octx.translate(cx, cy); octx.rotate(rot); octx.translate(-cx, -cy);
     for (const side of [-1, 1]) {
       // The eye on the side it's looking toward gets bigger (a bit of 3D).
@@ -139,16 +188,25 @@ export class SolidEyes {
       this.drawEye(octx, cx + side * (gap + ew / 2), cy, ew * sc, eh * sc, side);
     }
     octx.restore();
-    // Colour + glow.
+    // Colour + glow (a costume's eye tint, e.g. a pumpkin's orange glow, wins).
     octx.globalCompositeOperation = 'source-in';
-    const [r, g, b] = this.col.map((v) => v | 0);
+    const [r, g, b] = (this.cos?.eyes?.tint || this.col).map((v) => v | 0);
     octx.fillStyle = `rgb(${r},${g},${b})`; octx.fillRect(0, 0, W, H);
     octx.globalCompositeOperation = 'source-over';
-    const a = clamp(this.dim * (0.05 + 0.95 * this.formed), 0, 1);
+    const a = clamp(this.dim * (0.05 + 0.95 * this.formed) * (this.cos?.eyes?.dim || 1), 0, 1);
     ctx.globalAlpha = a;
     ctx.shadowColor = `rgba(${r},${g},${b},0.8)`; ctx.shadowBlur = H * 0.06 * E.glow;
     ctx.drawImage(this.off, 0, 0, W, H);
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (this.cos && !this.holo) {
+      if (!this.cosLayer) this.rasterCostume();
+      const { cv, S } = this.cosLayer, k = this.pos.k;
+      ctx.save(); ctx.globalAlpha = clamp(this.dim * this.formed, 0, 1);
+      ctx.translate(cx, cy + this.H * 0.07 * k); ctx.rotate(rot); ctx.scale(k * 0.85, k * 0.85);
+      ctx.shadowColor = 'rgba(255,255,255,0.35)'; ctx.shadowBlur = 8;
+      ctx.drawImage(cv, -S / 2, -S / 2, S, S); ctx.restore();
+    }
+    if (this.holo) this.drawHolo();
     this.drawOverlay(a, r, g, b, cx, cy, ew, eh, gap);
   }
   drawOverlay(a, r, g, b, cx, cy, ew, eh, gap) {
@@ -159,6 +217,20 @@ export class SolidEyes {
     if (o === 'zzz') for (let i = 0; i < 3; i++) { const ph = (this.t * 0.5 + i / 3) % 1; ctx.globalAlpha = a * (1 - ph); ctx.fillText('z', x + ph * 40, y - ph * 60, 100); }
     else ctx.fillText({ question: '?', exclaim: '!', music: '♪', hearts: '♥' }[o] || '', x, y + Math.sin(this.t * 4) * 4);
     ctx.restore();
+  }
+  drawHolo() {
+    const { ctx } = this, ho = this.holoOut; if (!ho || !ho.x) return;
+    const hs = Math.min(this.W * 0.3, this.H * 0.4), hc = { x: this.W * 0.62, y: this.H * 0.5 }, n = ho.n || ho.x.length;
+    const sy = hc.y - hs * 1.1 + this.holoScan * hs * 2.2;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < n; k++) {
+      const x = ho.x[k], y = ho.y[k]; if (!(x === x)) continue;
+      const px = hc.x + x * hs, py = hc.y + y * hs, d = (py - sy) / (hs * 0.05);
+      const al = clamp(0.7 * (ho.a[k] || 0.8) * (1 + 0.9 * Math.exp(-d * d)) * this.dim, 0, 1);
+      const c = ho.c[k] || [140, 215, 255];
+      ctx.fillStyle = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${al})`; ctx.fillRect(px - 1.6, py - 1.6, 3.2, 3.2);
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
   frame(now) {
     const dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt;

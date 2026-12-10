@@ -18,7 +18,7 @@ function gainEnv(t, a, hold, rel, vol) {
   return g;
 }
 // A pure tone gliding f0 -> f1, with optional wobble (FM) for the classic droid warble.
-function voice(t, f0, f1, dur, { vol = 0.18, type = 'sine', mod = 0, modRate = 30, vib = 0, curve = 'exp' } = {}) {
+export function voice(t, f0, f1, dur, { vol = 0.18, type = 'sine', mod = 0, modRate = 30, vib = 0, curve = 'exp' } = {}) {
   const a = audioCtx();
   f0 *= pitchScale; f1 *= pitchScale;
   const o = a.createOscillator(); o.type = type;
@@ -36,7 +36,7 @@ function voice(t, f0, f1, dur, { vol = 0.18, type = 'sine', mod = 0, modRate = 3
   for (const x of extra) { x.start(t); x.stop(t + dur + 0.06); }
   return t + dur;
 }
-const blip = (t, f, dur = 0.06, opt) => voice(t, f, f * R(0.97, 1.03), dur, opt);
+export const blip = (t, f, dur = 0.06, opt) => voice(t, f, f * R(0.97, 1.03), dur, opt);
 
 // ---------- mood phrases ----------
 // Each returns the end time. Built from a few signature shapes so the voice stays recognisable.
@@ -123,20 +123,30 @@ export function beep(mood = 'chatter') {
 }
 export const MOODS = Object.keys(PHRASES);
 
-// A short real word in a robot voice (the phone's speech engine, low and even, with a beep on
-// either side so it's clearly the robot talking). Resolves when done.
-export function robotWord(text) {
+// The voice for its few real words: a bright, friendly one. The parent menu can choose any
+// installed voice and the pitch; otherwise it prefers a female English voice on the phone.
+const FEMALE = /female|woman|girl|samantha|karen|tessa|moira|fiona|victoria|zira|susan|hazel|libby|aria|jenny|ava|allison|serena|sfg|tpf|tpc|iob|iog|cxx|ene/i;
+export function wordVoice(settings = {}) {
+  const v = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang));
+  if (settings.wordVoice) { const m = v.find((x) => x.name === settings.wordVoice); if (m) return m; }
+  return v.find((x) => x.localService && FEMALE.test(x.name + ' ' + x.voiceURI) && /us|ca/i.test(x.lang))
+    || v.find((x) => x.localService && FEMALE.test(x.name + ' ' + x.voiceURI))
+    || v.find((x) => x.localService && /google/i.test(x.name) && /us/i.test(x.lang))
+    || v.find((x) => x.localService) || v[0] || null;
+}
+// A short real word, with a little chirp first so it's clearly the robot talking.
+export function robotWord(text, settings = {}) {
   return new Promise((resolve) => {
     let done = false; const fin = () => { if (!done) { done = true; resolve(); } };
     try {
-      const a = audioCtx(); blip(a.currentTime + 0.01, 2000, 0.05, { vol: 0.12 });
+      const a = audioCtx(); blip(a.currentTime + 0.01, 1900, 0.05, { vol: 0.12 }); blip(a.currentTime + 0.08, 2500, 0.05, { vol: 0.12 });
       const u = new SpeechSynthesisUtterance(text);
-      u.pitch = 0.6; u.rate = 0.95;
-      const v = speechSynthesis.getVoices().filter((x) => /^en/i.test(x.lang));
-      u.voice = v.find((x) => x.localService && /google/i.test(x.name)) || v.find((x) => x.localService) || v[0] || null;
-      u.onend = () => { blip(audioCtx().currentTime + 0.02, 2400, 0.06, { vol: 0.12 }); setTimeout(fin, 120); };
+      u.pitch = settings.wordPitch ?? 1.35; u.rate = settings.wordRate ?? 1.05; u.volume = 1;
+      u.voice = wordVoice(settings);
+      u.onend = () => setTimeout(fin, 80);
       u.onerror = fin;
-      setTimeout(() => speechSynthesis.speak(u), 90);
+      try { speechSynthesis.cancel(); } catch (e) {}
+      setTimeout(() => speechSynthesis.speak(u), 140);
       setTimeout(fin, 2500 + text.length * 120);
     } catch (e) { fin(); }
   });

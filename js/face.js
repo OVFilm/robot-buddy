@@ -86,6 +86,8 @@ export class Face {
     else if (name === 'asleep') this.overlay = 'zzz';
     else this.overlay = null;
   }
+  // Whole-face moves belong to the other faces; here they're quietly ignored.
+  act() {} endAct() {} hit() { return true; }
   look(x, y) { this.gazeT.x = clamp(x, -1, 1); this.gazeT.y = clamp(y, -1, 1); }
   doBlink() { if (this.blinkT <= 0) this.blinkT = 0.26; }
   setTalking(on) { this.talking = on; }
