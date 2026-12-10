@@ -42,6 +42,20 @@ const R = () => mem.robotName || 'Robot';
 // ---------- Text helpers ----------
 const norm = (t) => ' ' + t.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' ';
 const has = (t, ...phrases) => phrases.some((p) => t.includes(' ' + p + ' '));
+
+// What he wants the wheels to do, or null. t is lower-case with spaces at both ends.
+export function driveRequest(t) {
+  if (/ go back to (sleep|bed|the) | (i|we|im|i m|my \w+|dad|mom|daddy|mommy|mum) (am |are |is |was |will |want to |going to |gonna |can |like to )?(drive|drives|drove|driving|go driving) /.test(t)) return null;   // talking about someone else driving
+  const amount = / (little|bit|tiny|tad|smidge) /.test(t) ? 0.5 : / (lot|far|long way|really far|super far|forever) /.test(t) ? 2 : 1;
+  if (/ (drive|come|roll|zoom) (over )?(to|towards?) me | come to me | come over here | come over /.test(t)) return { kind: 'come' };
+  if (/ (turn|spin) (all the way )?around /.test(t)) return { kind: 'turnaround', amount };
+  const turn = t.match(/ (turn|go|drive|spin|steer) (to the )?(left|right) /);
+  if (turn) return { kind: turn[3], amount };
+  if (/ (go|drive|move|roll|zoom|scoot)( \w+)? (forward|forwards|ahead|straight) /.test(t) || /^ (forward|forwards|go forward|onward|full speed ahead) $/.test(t)) return { kind: 'forward', amount };
+  if (/ (go|drive|move|roll|scoot)( \w+)? (back|backward|backwards|in reverse) | reverse | back up /.test(t)) return { kind: 'back', amount };
+  if (/ (drive|drive around|go for a drive|take a drive|go for a ride|take a spin|go for a spin|go driving|drive mode|patrol|zoom around|drive somewhere) /.test(t) && !/ (what|who|why|how) (is|are|does|do) /.test(t)) return { kind: 'around', amount };
+  return null;
+}
 const STOP = new Set('a an the my your i im me you is are was it its and or but to of in on at for with that this so um uh like really very do does did have has just what whats who how why when where yes no yeah nope okay ok please robot can could would will about am be been want go going gonna got get'.split(' '));
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const clean = (s, n = 3) => s.replace(/^(a|an|the|my|some|to)\s+/g, '').trim().split(' ').slice(0, n).join(' ');
@@ -342,6 +356,10 @@ export async function converse(raw, opts = {}) {
     return ask(`${cap(x)}? ${Life.opinionLine(x, o)} Do you like ${x}?`, 'curious', { type: 'yesno', yes: o === 'dislike' ? 'Fair enough. We can disagree. That\'s allowed.' : 'Excellent. We agree.', no: o === 'dislike' ? 'Ha. We agree, then.' : 'Interesting. We\'ll have to agree to disagree.' });
   }
 
+  // 5z) Driving: "drive", "go forward a bit", "turn left", "back up", "drive around", "come to me".
+  const dv = driveRequest(t);
+  if (dv) { if (dv.kind === 'come') doCommand('come'); else doCommand('drive', dv); return false; }
+
   // 6a) Wardrobe: "put on your Santa hat", "be a pirate", "make your cape blue".
   const cos = await tryCostume(t, { speak: (x) => speak(x, { mood: 'happy' }), emote });
   if (cos) return true;
@@ -499,7 +517,7 @@ export async function converse(raw, opts = {}) {
   const cmdMap = [
     ['dance', 'dance'], ['sing', 'sing'], ['spin', 'spin'], ['copy me', 'parrot'], ['repeat after me', 'parrot'], ['peekaboo', 'peekaboo'],
     ['freeze', 'freeze'], ['colour', 'colour'], ['color', 'colour'], ['hide and seek', 'hide'], ['sneeze', 'sneeze'], ['come here', 'come'],
-    ['beep beep', 'beep'], ['stop', 'stop'], ['back up', 'beep'], ['garbage', 'garbage'], ['trash', 'feed'],
+    ['beep beep', 'beep'], ['stop', 'stop'], ['garbage', 'garbage'], ['trash', 'feed'],
   ];
   for (const [w, c] of cmdMap) if (has(t, w)) { doCommand(c); return false; }
 

@@ -375,7 +375,7 @@ const JOKES = [
   ['Why did the cookie go to the doctor?', 'It was feeling crummy.'],
 ];
 
-export async function doCommand(cmd) {
+export async function doCommand(cmd, opt = {}) {
   if (brain.state !== 'awake' && !['sleep', 'stop'].includes(cmd)) await wakeUp();
   interacted(0.1);
   const run = (fn) => act(fn);
@@ -394,8 +394,9 @@ export async function doCommand(cmd) {
     case 'happy': return run(async () => { emote('joy', 2500); SFX.happy(); B.happyBounce(); });
     case 'sneeze': return run(sneeze);
     case 'riddle': case 'story': case 'fact': case 'wyr': case 'invent': case 'pretend': case 'chat': return chatActivity(cmd);
-    case 'stop': B.stop(); brain.game = null; bus.emit('stopGame'); emote('neutral', 0); return;
-    case 'come': return run(async () => { emote('happy', 2000); await speak(P.ack()); await followFace(5000); });
+    case 'stop': brain.stopRequested = true; B.stop(); brain.game = null; bus.emit('stopGame'); emote('neutral', 0); return;
+    case 'come': return run(async () => { if (!await wheelsReady()) return; emote('happy', 2000); await speak(P.ack()); await followFace(5000); });
+    case 'drive': return run(() => driveCommand(opt));
     default: bus.emit('gameCommand', { cmd }); // games module handles the rest
   }
 }
@@ -451,6 +452,55 @@ async function sneeze() {
   B.drive(-0.5, -0.5, 150);
   await sleep(700);
   await speak(pick(['Pardon me. Dust in the sensors.', 'Excuse me.']));
+  face.set(baseline());
+}
+
+// ---------- Driving on request: "drive", "go forward", "turn left", "back up a bit" ----------
+async function wheelsReady() {
+  if (B.body.connected) return true;
+  emote('sad', 2500);
+  await speak(pick(['My wheels are offline at the moment. A grown-up can connect them from my settings.', 'I would love to, but my wheels aren\'t connected right now.']));
+  return false;
+}
+// Drive for a while in small steps, so obstacles and "stop" are noticed quickly.
+async function roll(l, r, ms) {
+  const end = performance.now() + ms;
+  const fwd = l + r > 0.1;
+  while (performance.now() < end) {
+    if (brain.stopRequested) break;
+    if (fwd && B.body.distance != null && B.body.distance > 0 && B.body.distance < 18) {
+      B.stop(); emote('surprised', 1500); SFX.beepBeep();
+      await speak(pick(['Obstacle detected. Holding position.', 'Something is in my way. Stopping.']));
+      return false;
+    }
+    B.drive(l, r, 350);
+    await sleep(200);
+  }
+  B.stop();
+  return true;
+}
+async function driveCommand({ kind = 'around', amount = 1 } = {}) {
+  if (!await wheelsReady()) return;
+  brain.stopRequested = false;
+  const t = (ms) => Math.round(ms * amount);
+  emote('focused', 0);
+  if (kind === 'forward') { speak(pick(['Moving forward.', 'Forward it is.', 'Engaging forward drive.'])); await sleep(300); await roll(0.65, 0.65, t(1300)); }
+  else if (kind === 'back') { SFX.beepBeep(); speak(pick(['Reversing. Please stand clear.', 'Backing up.'])); await sleep(300); await roll(-0.6, -0.6, t(1100)); }
+  else if (kind === 'left' || kind === 'right') {
+    const d = kind === 'right' ? 1 : -1;
+    speak(pick([`Turning ${kind}.`, `${kind === 'right' ? 'Right' : 'Left'} turn.`])); await sleep(250);
+    await roll(0.6 * d, -0.6 * d, t(520));
+  }
+  else if (kind === 'turnaround') { speak('Turning around.'); await sleep(250); await roll(0.6, -0.6, t(1050)); }
+  else {
+    // A little tour: out, look around, come back round.
+    emote('joy', 0); SFX.happy();
+    await speak(pick(['Engaging drive mode. Hold on to something.', 'Taking myself for a spin.', 'Drive mode activated.']));
+    const plan = [[0.6, 0.6, 1400], [0.55, -0.55, rand(380, 650)], [0.6, 0.6, 1200], [-0.55, 0.55, rand(500, 800)], [0.6, 0.6, 1000]];
+    for (const [l, r, ms] of plan) { if (!await roll(l, r, ms * amount)) break; await sleep(150); }
+    emote('proud', 2500);
+    await speak(pick(['Drive complete. Handling was excellent.', 'And we are parked. Smooth, if I say so myself.', 'Test drive complete. All four wheels accounted for.']));
+  }
   face.set(baseline());
 }
 
@@ -631,6 +681,8 @@ export function startBrain() {
     if (findWake(text) !== null || addressed(text)) { face.setListening(true); if (vision.face) face.autoGaze = false; face.look(0, 0); }
   });
   bus.on('utterance', async ({ text, rest }) => {
+    // "Stop!" always works, even mid-drive or mid-sentence.
+    if (/\b(stop|freeze|halt|whoa|wait)\b/i.test(text) && (brain.busy || B.body.connected)) { brain.stopRequested = true; B.stop(); }
     if (brain.onboarding || brain.busyTool || brain.chatting || !mem.met) return;   // a conversation picks it up itself; nothing until setup is done
     const forMe = rest !== null || (brain.state === 'awake' && addressed(text));
     if (!forMe) { face.setListening(false); return; }

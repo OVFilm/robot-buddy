@@ -79,7 +79,10 @@ function onData(e) {
   }
 }
 
+let testHook = null;
+export const _testHook = (fn) => { testHook = fn; };
 export function send(msg) {
+  if (testHook) { testHook(msg); return Promise.resolve(true); }
   if (!body.connected || !rxChar) return Promise.resolve(false);
   const data = new TextEncoder().encode(JSON.stringify(msg) + '\n');
   queue = queue.then(async () => {
