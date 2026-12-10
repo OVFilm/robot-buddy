@@ -204,7 +204,7 @@ function openParent() {
     <h3>Voice &amp; sound</h3>
     <div class="row">
       ${field('Talking style', `<select id="pStyle"><option value="words">Assistant (words)</option><option value="mix">Words + soft tones</option><option value="beeps">Droid beeps only</option></select>`)}
-      ${field('Voice', `<select id="pVoice"><option value="">Best British voice</option>${englishVoices().map((v) => `<option ${s.voiceName === v.name ? 'selected' : ''}>${v.name}</option>`).join('')}</select>`)}
+      ${field('Voice', `<select id="pVoice"><option value="">Best available voice</option>${englishVoices().map((v) => `<option ${s.voiceName === v.name ? 'selected' : ''}>${v.name}</option>`).join('')}</select>`)}
       ${field('Volume', `<input type="range" id="pVol" min="0" max="1" step="0.05" value="${s.volume}">`)}
       ${field('Voice pitch', `<input type="range" id="pPitch" min="0.8" max="2" step="0.05" value="${s.voicePitch}">`)}
     </div>

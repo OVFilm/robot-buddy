@@ -926,12 +926,17 @@ export async function brainAnswer(raw, t, note = '') {
   const k = L.findKnown(t); if (k && k.kind) ctx.push(`What he taught you about ${k.name}: ${L.recall(k)}.`);
   maybeIllustrate(raw);
   inBrain = true;
-  let n = 0;
+  // The first sentence is spoken the moment it's ready; the rest is gathered while it plays and
+  // spoken as one smooth utterance (one sentence at a time sounds choppy: a gap between each).
+  let n = 0, first = null;
+  const rest = [];
   emote('thinking', 0);
   const reply = await think(raw, { context: ctx.join(' '), onSentence: async (s) => {
-    if (n === 0) emote(moodOf(s) === 'sad' ? 'sad' : moodOf(s) === 'curious' ? 'curious' : 'happy', 0);
-    await speak(s, { mood: moodOf(s), noBeeps: n++ > 0, important: true });
+    if (n++ === 0) { emote(moodOf(s) === 'sad' ? 'sad' : moodOf(s) === 'curious' ? 'curious' : 'happy', 0); first = speak(s, { mood: moodOf(s), important: true }); }
+    else rest.push(s);
   } }).catch(() => null);
+  if (first) await first;
+  if (rest.length) await speak(rest.join(' '), { mood: moodOf(rest.join(' ')), noBeeps: true, important: true });
   inBrain = false;
   if (!reply) { emote('neutral', 0); return undefined; }
   emote(moodOf(reply) === 'sad' ? 'sad' : 'happy', 2200);

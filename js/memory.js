@@ -8,8 +8,8 @@ const DEFAULTS = {
   favColor: '',
   settings: {
     volume: 0.8,
-    voicePitch: 1.0,
-    voiceRate: 1.0,
+    voicePitch: 1.25,
+    voiceRate: 1.05,
     voiceName: '',    // chosen text-to-speech voice ('' = best British voice available)
     title: 'name',    // what Lumi calls him: his name, or a nickname (buddy / captain / partner ...)
     town: '',         // for weather
@@ -54,6 +54,15 @@ if ((mem.personaVersion || 1) < 2) {
   mem.settings.voiceStyle = 'words';
   if (!mem.settings.title || mem.settings.title === 'sir') mem.settings.title = 'name';
   mem.personaVersion = 2;
+  try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
+}
+
+// Lumi (v3): a lighter, younger, friendlier voice.
+if ((mem.personaVersion || 1) < 3) {
+  mem.settings.voicePitch = 1.25;
+  mem.settings.voiceRate = 1.05;
+  mem.settings.voiceStyle = 'words';
+  mem.personaVersion = 3;
   try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
 }
 
