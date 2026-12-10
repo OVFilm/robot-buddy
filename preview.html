@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Robot face and voice preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: system-ui, sans-serif; color: #e2e8f0; }
+  canvas { position: fixed; inset: 0; }
+  .hidden { display: none !important; }
+  #top { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; gap: 8px; align-items: center; z-index: 5; flex-wrap: wrap; }
+  #top .seg { display: flex; background: #1e293b; border-radius: 999px; padding: 3px; }
+  #top .seg button { border: 0; background: transparent; color: #cbd5e1; padding: 8px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+  #top .seg button.on { background: #2dd4bf; color: #04201c; }
+  #now { margin-left: auto; font-size: 13px; color: #94a3b8; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; padding: 6px 10px calc(8px + env(safe-area-inset-bottom)); flex-wrap: nowrap !important; overflow-x: auto; justify-content: flex-start !important;
+    background: linear-gradient(to top, rgba(0,0,0,.92), rgba(0,0,0,0)); display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; }
+  #bar button { flex: 0 0 auto; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; border-radius: 999px; padding: 9px 13px; font-size: 14px; font-weight: 600; }
+  #bar button.play { background: #2dd4bf; color: #04201c; border-color: #2dd4bf; }
+  #bar button.word { border-color: #a78bfa; color: #ddd6fe; }
+  #start { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: #000; flex-direction: column; gap: 12px; text-align: center; padding: 20px; }
+  #start b { font-size: 26px; } #start span { color: #94a3b8; max-width: 440px; }
+</style>
+</head>
+<body>
+<canvas id="solid"></canvas>
+<canvas id="pixel" class="hidden"></canvas>
+<div id="start"><b>Tap to start the preview</b><span>Turn the sound up. Switch between the two faces at the top, tap a mood to see and hear it, or tap ▶ Play all.</span></div>
+<div id="top">
+  <div class="seg" id="style"><button data-s="solid" class="on">Solid eyes</button><button data-s="pixel">Pixel eyes (original)</button></div>
+  <div class="seg" id="words"><button data-w="off" class="on">Beeps only</button><button data-w="on">+ a few robot words</button></div>
+  <div id="now"></div>
+</div>
+<div id="bar"></div>
+<script type="module">
+import { SolidEyes } from './js/eyes.js';
+import { Face } from './js/face.js';
+import { beep, robotWord } from './js/droidvoice.js';
+import { audioCtx } from './js/sound.js';
+
+const solid = new SolidEyes(document.getElementById('solid'));
+const pixel = new Face(document.getElementById('pixel'));
+let face = solid, words = false, busy = 0, demo = false;
+for (const f of [solid, pixel]) { f.set('asleep'); f.setDim(0.5); }
+
+// mood button -> [face expression, overlay, move, voice phrase, optional word]
+const MOODS = [
+  ['Hello', 'happy', null, 'bounce', 'hello', 'Hi Kaleb!'],
+  ['Happy', 'happy', null, null, 'happy'],
+  ['Excited', 'joy', null, 'bounce', 'excited'],
+  ['Curious', 'curious', 'question', 'scan', 'curious'],
+  ['Surprised', 'surprised', 'exclaim', 'shiver', 'surprised'],
+  ['Laugh', 'laugh', null, null, 'laugh'],
+  ['Love', 'love', null, null, 'love'],
+  ['Proud', 'proud', null, null, 'proud', 'Found you!'],
+  ['Sad', 'sad', null, 'droop', 'sad'],
+  ['Scared', 'scared', null, 'shiver', 'scared'],
+  ['Grumpy', 'grumpy', null, null, 'grumpy'],
+  ['Dizzy', 'dizzy', null, null, 'dizzy'],
+  ['Sleepy', 'sleepy', null, 'droop', 'sleepy', 'Night night.'],
+  ['Chatter', 'neutral', null, null, 'chatter'],
+];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function play([label, expr, overlay, move, phrase, word]) {
+  const id = ++busy;
+  document.getElementById('now').textContent = label;
+  face.set(expr, overlay);
+  if (move && face.act) face.act(move, 1.6);
+  face.setTalking(true);
+  const ms = beep(phrase);
+  await sleep(ms);
+  face.setTalking(false);
+  if (words && word && id === busy) { face.setTalking(true); await robotWord(word); face.setTalking(false); }
+  await sleep(1300);
+  if (id === busy && !demo) { face.set('neutral'); face.endAct?.(); }
+}
+async function playAll() {
+  demo = true;
+  for (const m of MOODS) { if (!demo) break; await play(m); await sleep(400); }
+  demo = false; face.set('neutral');
+}
+
+const bar = document.getElementById('bar');
+const all = document.createElement('button'); all.className = 'play'; all.textContent = '▶ Play all'; all.onclick = () => (demo ? (demo = false) : playAll()); bar.appendChild(all);
+for (const m of MOODS) { const b = document.createElement('button'); b.textContent = m[0]; b.onclick = () => { demo = false; play(m); }; bar.appendChild(b); }
+
+document.getElementById('style').onclick = (e) => {
+  const s = e.target.dataset.s; if (!s) return;
+  for (const b of e.currentTarget.children) b.classList.toggle('on', b.dataset.s === s);
+  document.getElementById('solid').classList.toggle('hidden', s !== 'solid');
+  document.getElementById('pixel').classList.toggle('hidden', s !== 'pixel');
+  face = s === 'solid' ? solid : pixel; face.set('happy'); beep('hello');
+};
+document.getElementById('words').onclick = (e) => {
+  const w = e.target.dataset.w; if (!w) return;
+  for (const b of e.currentTarget.children) b.classList.toggle('on', b.dataset.w === w);
+  words = w === 'on';
+};
+document.getElementById('start').addEventListener('click', async (e) => {
+  e.currentTarget.classList.add('hidden');
+  audioCtx();
+  try { await document.documentElement.requestFullscreen?.(); } catch (err) {}
+  try { await screen.orientation?.lock?.('landscape'); } catch (err) {}
+  for (const f of [solid, pixel]) { f.assemble(); f.setDim(1); }
+  await sleep(500);
+  face.set('surprised'); beep('surprised'); await sleep(700);
+  play(MOODS[0]);
+}, { once: true });
+</script>
+</body>
+</html>
