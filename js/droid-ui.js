@@ -11,8 +11,6 @@ const COSTUME_ICONS = {
   wizard: '🪄', astronaut: '🧑‍🚀', hardhat: '👷', trashcrew: '🚛', firefighter: '🧑‍🚒', chef: '🧑‍🍳', cowboy: '🤠', bunny: '🐰',
   leprechaun: '☘️', valentine: '💖', canada: '🍁', shades: '😎', dino: '🦖',
 };
-const HOLOS = [['garbageTruck', '🚛'], ['dumpTruck', '🚚'], ['excavator', '🏗️'], ['bulldozer', '🚜'], ['crane', '🏗️'], ['fireTruck', '🚒'],
-  ['rocket', '🚀'], ['trex', '🦖'], ['shark', '🦈'], ['solarSystem', '🪐'], ['helicopter', '🚁'], ['airplane', '✈️'], ['submarine', '🌊']];
 const SWATCH = ['red', 'orange', 'yellow', 'green', 'teal', 'light blue', 'blue', 'purple', 'pink', 'white', 'rainbow'];
 
 const HOME = [
@@ -24,7 +22,6 @@ const HOME = [
   { icon: '🧊', bg: '#06b6d4', go: G.freezeDance },
   { icon: '🎩', bg: '#10b981', go: () => openMenu('costume'), menu: true },
   { icon: '🎨', bg: '#f97316', go: () => openMenu('colour'), menu: true },
-  { icon: '✨', bg: '#6366f1', go: () => openMenu('holo'), menu: true },
   { icon: '😴', bg: '#334155', go: () => G.goToSleep() },
 ];
 
@@ -65,8 +62,6 @@ function openMenu(kind) {
     for (const id of Object.keys(COSTUMES)) grid.appendChild(btn(COSTUME_ICONS[id] || '🎩', '#1e293b', () => run(() => G.wearCostume(id))));
   } else if (kind === 'colour') {
     for (const n of SWATCH) { const c = COLOURS[n]; grid.appendChild(btn(c === 'rainbow' ? 'rainbow' : `rgb(${c.join(',')})`, null, () => run(() => G.setColour(n)))); }
-  } else if (kind === 'holo') {
-    for (const [id, icon] of HOLOS) grid.appendChild(btn(icon, '#1e293b', () => run(() => G.hologram(id))));
   }
   tray.classList.add('hidden');
   grid.classList.remove('hidden');
