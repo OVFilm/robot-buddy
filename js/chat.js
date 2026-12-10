@@ -80,7 +80,8 @@ bus.on('said', ({ text }) => { lastSaid = text; });
 // "Did you know that?" -> yes / no gets a little reply; anything else is handled as new talk.
 const DIDYOUKNOW = { type: 'yesno', yes: () => pick(['Whoa, you know so much!', 'Of course you did. You\'re super smart.']), no: () => pick(['Now you do!', 'Hehe, now you know!']) };
 const REPEAT = /^ (what|huh|pardon|sorry|what did you say|say that again|say it again|come again|i didnt hear you|i didnt hear that|what was that|wait what) $/;
-let lastActivity = null;      // what "another one" / "again" repeats
+let lastActivity = null;
+let lastHoloAt = 0;      // what "another one" / "again" repeats
 const ACK = / (yeah|yes|yep|yup|ok|okay|cool|nice|awesome|wow|haha|ha ha|lol|sure|alright|all right|good|great|no|nope|nah|mhm|uh huh|right) /;
 const clean = (s, n = 3) => s.replace(/^(a|an|the|my|some|to)\s+/g, '').trim().split(' ').slice(0, n).join(' ');
 const isAre = (x) => (/[^s]s$/.test(x) ? 'are' : 'is');
@@ -251,6 +252,17 @@ export async function converse(raw, opts = {}) {
     .replace(/\bwhat (does|do) (an?|the) (.+?) look like\b/i, 'show me $2 $3');
   const t = norm(raw);
   lastChatAt = Date.now();
+  // 2a0) "No, I said a carrot WITH A HAMBURGER": try again with what he actually said.
+  const fix = t.match(/^ (?:no |nope |not that |no no )?(?:i said|i meant|i mean|i asked for|i wanted) (.+) $/);
+  if (fix && !opts.fromFix) {
+    const again = fix[1].trim();
+    const verbless = !/^(show|build|make|be|put|turn|draw|drive|go|tell|play|dance|spin|take|wear)\b/.test(again);
+    const redo = verbless && Date.now() - lastHoloAt < 120000 ? 'show me ' + again : again;
+    emote('surprised', 900); await speak(pick(['Oh! Oops, sorry!', 'Ohhh, got it!', 'Oops! Okay!']), { mood: 'happy' });
+    pending = null;
+    return converse(redo, { ...opts, fromFix: true, skipPending: true });
+  }
+
   brain.lastInteract = performance.now();
   brain.boredom = 0;
   if (!opts.fromMeaning && !opts.skipPending) noteTurn('user', raw);
@@ -435,7 +447,7 @@ export async function converse(raw, opts = {}) {
   if (rt !== undefined) return END;
   // 6a1) Holograms: "show me a crane", "build a T-rex with lasers", "make it fly", "save it".
   const hl = await tryHolo(t, raw, { speak: (x) => speak(x, { mood: 'happy', important: true }), emote, ask, SFX });
-  if (hl !== undefined) return hl;
+  if (hl !== undefined) { lastHoloAt = Date.now(); return hl; }
   // 6a2) Senses: "what's this?", "find a cup", "read this", "what was that?", Simon Says, scavenger hunt.
   const pc = await tryPerceive(t, raw, ask);
   if (pc !== undefined) return pc;

@@ -76,10 +76,10 @@ function build(spec) {
 
 // ---------- understanding what he asked for ----------
 const longest = (list, text) => { let best = null, len = 0; for (const [w, id] of list) if (w.length > len && (' ' + text + ' ').includes(' ' + w + ' ')) { best = id; len = w.length; } return best; };
-const SLOT_WORDS = [[/\bon (its|his|her|the) head\b|\bon top of (its|the) head\b/, 'head'], [/\bon (its|his|her|the) back\b/, 'back'], [/\bon (the )?top\b/, 'top'], [/\bin (its|his|her|the) mouth\b/, 'mouth'], [/\bin (its|his|her|the) hands?\b|\bholding\b/, 'hand'], [/\bon (the|its) front\b|\bin front\b/, 'front'], [/\bon (the|its|both) sides\b|\bon (its|his|her) shoulders\b/, 'shoulders'], [/\bunderneath\b|\bon the bottom\b/, 'bottom']];
+const SLOT_WORDS = [[/\bon top of it\b|\bon it\b|\bon its top\b/, 'top'], [/\bon (its|his|her|the) head\b|\bon top of (its|the) head\b/, 'head'], [/\bon (its|his|her|the) back\b/, 'back'], [/\bon (the )?top\b/, 'top'], [/\bin (its|his|her|the) mouth\b/, 'mouth'], [/\bin (its|his|her|the) hands?\b|\bholding\b/, 'hand'], [/\bon (the|its) front\b|\bin front\b/, 'front'], [/\bon (the|its|both) sides\b|\bon (its|his|her) shoulders\b/, 'shoulders'], [/\bunderneath\b|\bon the bottom\b/, 'bottom']];
 const colourOf = (t) => Object.keys(COLOURS).sort((a, b) => b.length - a.length).find((c) => c !== 'rainbow' && (' ' + t + ' ').includes(' ' + c + ' ')) || null;
 async function resolve(phrase, asBase) {
-  const p = phrase.replace(/\b(on|in) (its|his|her|the|both) \w+\b|\bholding\b|\bon top\b|\bunderneath\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const p = phrase.replace(/\b(on|in) (its|his|her|the|both) \w+\b|\bon top of it\b|\b(on|in|inside|for|next to|beside) it\b|\bholding\b|\bon top\b|\bunderneath\b|^(a|an|the|some|one|two|big|little|tiny|giant)\s+/g, ' ').replace(/\s+/g, ' ').trim();
   const col = colourOf(p), clean = col ? p.replace(new RegExp('\\b' + col + '\\b'), ' ').replace(/\s+/g, ' ').trim() : p;
   const m = longest(ALL_MODEL_WORDS, clean), pt = longest(ALL_PART_WORDS, clean);
   const plural = /s$/.test(clean.split(' ').pop() || '') && !/(ss|us)$/.test(clean);
@@ -117,20 +117,21 @@ export function describe(spec) {
   const bits = [], extra = [];
   for (const a of spec.atts || []) {
     if (a.kind === 'part') { const p = PARTS[a.id], pair = a.pair ?? p.pair; bits.push(pair ? `${/laser|booster|claw|drill|magnet/.test(a.id) ? 'twin' : 'a pair of'} ${p.plural}` : art(p.name)); }
-    else if (a.kind === 'icon' && iconCategory(a.id) === 'Food') extra.push('And lunch.');
+    else if (a.kind === 'icon' && iconCategory(a.id) === 'Food' && a.slot === 'mouth') extra.push('And lunch.');
     else bits.push(art(nameOf(a)));
   }
   const col = spec.colour ? spec.colour + ' ' : '';
   let s = `One ${col}${nameOf(spec.base)}`;
-  if (bits.length) s += `, ${bits.some((b) => /laser|blaster|magnet|drill/.test(b)) ? 'armed with' : 'fitted with'} ${bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0]}`;
+  const onTop = (spec.atts || []).every((a) => a.slot === 'top');
+  if (bits.length) s += onTop ? ` with ${bits.join(' and ')} on top` : `, ${bits.some((b) => /laser|blaster|magnet|drill/.test(b)) ? 'armed with' : 'fitted with'} ${bits.length > 1 ? bits.slice(0, -1).join(', ') + ' and ' + bits[bits.length - 1] : bits[0]}`;
   return s + '.' + (extra.length ? ' ' + extra[0] : '');
 }
 export function testOffer(spec) {
   const ids = (spec.atts || []).map((a) => a.id);
-  if (ids.includes('laser')) return { q: 'Shall I test the lasers?', action: 'fire' };
-  if (ids.some((i) => ['booster', 'wings', 'propeller', 'jetpack'].includes(i))) return { q: 'Shall I run a flight test?', action: 'fly' };
-  if (ids.includes('wheels')) return { q: 'Shall I take it for a test drive?', action: 'drive' };
-  if (spec.base.kind === 'model' && spec.base.id === 'trex') return { q: 'Shall I make it roar?', action: 'roar' };
+  if (ids.includes('laser')) return { q: 'Want me to test the lasers?', action: 'fire' };
+  if (ids.some((i) => ['booster', 'wings', 'propeller', 'jetpack'].includes(i))) return { q: 'Want me to run a flight test?', action: 'fly' };
+  if (ids.includes('wheels')) return { q: 'Want me to take it for a test drive?', action: 'drive' };
+  if (spec.base.kind === 'model' && spec.base.id === 'trex') return { q: 'Want me to make it roar?', action: 'roar' };
   return { q: 'Want to add anything else?', action: null };
 }
 export function saveDesign(spec) {
@@ -229,32 +230,32 @@ export async function tryHolo(t, raw, { speak, emote, ask, SFX }) {
     show(cur.spec, { seconds: 20 }); SFX.chirp?.();
     hud(`Fitting: ${part.atts.map(nameOf).join(', ')}`, 2500);
     const o = testOffer({ base: cur.spec.base, atts: part.atts });
-    if (o.action) return ask(`Fitted. ${o.q}`, 'curious', { type: 'yesno', yes: async () => { doAction(o.action, 6); await speak('Test under way.'); return false; }, no: 'Very well.' });
+    if (o.action) return ask(`Fitted. ${o.q}`, 'curious', { type: 'yesno', yes: async () => { doAction(o.action, 6); await speak('Watch this!'); return false; }, no: 'Okay!' });
     await speak('Fitted.'); return false;
   }
   // show / build
   const what = lower.replace(/^.*?\b(show me|let me see|can i see|can you show me|hologram of|project|build|invent|design|create|construct|make me|make|draw|what does)\b\s*(me\s+)?/, '').replace(/\s+look like.*$/, '').trim();
-  hud('Retrieving blueprints…', 2000); emote('focused', 0);
+  hud('✨', 1200); emote('focused', 0);
   const spec = await parseDesign(what);
   if (!spec || spec.base.kind === 'unknown') {
-    await speak(`I don't have blueprints for ${spec?.base.word ? art(spec.base.word) : 'that'} yet. Describe it to me, or show it to my camera, and I'll remember it.`);
+    await speak(`Hmm, I don't know how to make ${spec?.base.word ? art(spec.base.word) : 'that'} yet! Can you show me one with my camera?`);
     return false;
   }
-  if (kind === 'show' && !spec.atts.length) {
+  if (kind === 'show' && !spec.atts.length && !spec.unknown.length) {
     show({ base: spec.base, atts: [], colour: spec.colour }, { seconds: 16 });
     const def = spec.base.kind === 'model' ? MODELS[spec.base.id] : null;
     emote('happy', 2000);
     await speak(def?.line || pick([`One ${nameOf(spec.base)}, coming up.`, `Here's ${art(nameOf(spec.base))}.`]));
     return false;
   }
-  hud(`Blueprints: ${[nameOf(spec.base), ...spec.atts.map(nameOf)].join(' · ')}`, 3500);
+  
   await sleep(500);
   show(spec, { seconds: 22 });
   SFX.tada?.(); emote('proud', 2500);
   const mark = saveDesign(spec);
-  let line = `${describe(spec)} Designated Mark ${mark}.`;
-  if (spec.unknown.length) line += ` I left out the ${spec.unknown[0]}; no blueprints for that yet.`;
+  let line = `${describe(spec)} I saved it as invention number ${mark}!`;
+  if (spec.unknown.length) line += ` I couldn't make the ${spec.unknown[0]} yet. Sorry!`;
   const o = testOffer(spec);
-  if (o.action) return ask(`${line} ${o.q}`, 'curious', { type: 'yesno', yes: async () => { doAction(o.action, 7); await speak(pick(['Test under way.', 'Here we go.'])); return false; }, no: 'Understood. It\'s in the archive.' });
+  if (o.action) return ask(`${line} ${o.q}`, 'curious', { type: 'yesno', yes: async () => { doAction(o.action, 7); await speak(pick(['Here we go!', 'Watch this!'])); return false; }, no: 'Okay! I saved it.' });
   await speak(`${line} ${o.q}`); return true;
 }
