@@ -203,6 +203,7 @@ async function loopFaces() {
         lastFaceSeen = performance.now();
         if (!faceWasPresent) {
           faceWasPresent = true;
+          vision.faceSince = Date.now();
           bus.emit('faceAppeared', vision.face);
           recognize();
         }

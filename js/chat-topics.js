@@ -84,8 +84,27 @@ export const TOPICS = {
     ],
     replies: ['An excellent choice.', 'Good thinking.', 'I\'d never have thought of that. Well done.'],
   },
+  markrober: {
+    words: ['mark rober', 'mark robber', 'mark robert', 'crunch labs', 'crunchlabs', 'crunch lab'],
+    love: 'Mark Rober! He\'s one of my heroes. He builds the coolest stuff.',
+    facts: [
+      'Mark Rober used to be an engineer at NASA. He helped build the Curiosity rover that drives around on Mars.',
+      'Mark Rober built a glitter bomb to trick package thieves. When they opened it, glitter went everywhere. Hehe.',
+      'Mark Rober built giant obstacle courses for squirrels in his backyard, to see how clever they are. Squirrels are really, really clever.',
+      'Mark Rober made a super huge Nerf gun. Like, way bigger than a person.',
+      'Mark Rober says the best engineers fail lots of times. Every fail teaches you something.',
+      'Mark Rober started CrunchLabs, where kids build a new toy that teaches a science trick.',
+    ],
+    questions: [
+      'What\'s your favourite Mark Rober video?',
+      'If you could build something with Mark Rober, what would it be?',
+      'Have you built a CrunchLabs box?',
+      'Should we build a squirrel obstacle course one day?',
+    ],
+    replies: ['Oh, that one is SO good.', 'Haha, yes! Classic Mark Rober.', 'We should totally build that.'],
+  },
   robots: {
-    words: ['robot', 'robots', 'machine', 'machines', 'build', 'building', 'invent', 'inventor', 'invention', 'engineer', 'gears', 'mark rober', 'crunch labs', 'crunchlabs', 'science', 'experiment'],
+    words: ['robot', 'robots', 'machine', 'machines', 'build', 'building', 'invent', 'inventor', 'invention', 'engineer', 'gears', 'science', 'experiment'],
     love: 'Engineering and inventing. My favourite subject. And clearly yours too.',
     facts: [
       'Engineers almost never get it right the first time. They build, test, find what broke, and try again. That\'s the whole job.',

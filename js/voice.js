@@ -27,11 +27,14 @@ if ('speechSynthesis' in window) {
 }
 
 export let speaking = false;
+let interruptNext = false;
+export function interrupt() { interruptNext = true; try { speechSynthesis.cancel(); } catch (e) {} }
 
 export function say(text, { pitch, rate } = {}) {
   return new Promise((resolve) => {
     if (!('speechSynthesis' in window)) { resolve(); return; }
-    speechSynthesis.cancel();
+    if (interruptNext || (!speechSynthesis.speaking && speechSynthesis.pending)) speechSynthesis.cancel();   // clear a stuck engine, never cut itself off
+    interruptNext = false;
     const u = new SpeechSynthesisUtterance(text);
     if (voice) u.voice = voice;
     u.pitch = pitch ?? mem.settings.voicePitch;
@@ -57,9 +60,9 @@ export function say(text, { pitch, rate } = {}) {
     let quiet = 0;
     const poll = setInterval(() => {
       if (done) { clearInterval(poll); return; }
-      if (started && !speechSynthesis.speaking) { if (++quiet >= 2) { clearInterval(poll); finish(); } }
+      if (started && !speechSynthesis.speaking) { if (++quiet >= 1) { clearInterval(poll); finish(); } }
       else quiet = 0;
-    }, 120);
+    }, 90);
     // Safety net in case onend never fires (happens on some Android builds).
     setTimeout(finish, 1500 + text.length * 110);
   });

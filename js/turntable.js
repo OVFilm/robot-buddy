@@ -140,6 +140,11 @@ export async function turnPulse(x, ms) {
   if (id === pulseId) await stopTurn();
 }
 
+// A quick left-right wobble (happy wiggle).
+export async function wobble(times = 2) {
+  for (let i = 0; i < times; i++) { await turnPulse(i % 2 ? 1 : -1, 160); await sleep(60); }
+}
+
 // Quick self-test from the parent menu: left, stop, right, stop.
 export async function testTurntable() {
   await spinTurn(-1); await sleep(1200);

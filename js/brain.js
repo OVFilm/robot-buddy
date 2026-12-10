@@ -40,12 +40,12 @@ const vibrate = (p) => navigator.vibrate && navigator.vibrate(p);
 const EXPR_MOOD = { happy: 'happy', joy: 'excited', love: 'happy', laugh: 'excited', proud: 'happy', sad: 'sad', scared: 'scared', angry: 'angry', grumpy: 'grumble', curious: 'curious', surprised: 'excited', hungry: 'sad', sleepy: 'sad', bored: 'grumble', focused: 'neutral', dizzy: 'curious' };
 // One voice at a time: lines wait their turn instead of cutting each other off.
 // Reactions (opts.react) are simply skipped if it's already talking.
-let speechChain = Promise.resolve(), speechDepth = 0;
+let speechChain = Promise.resolve(), speechDepth = 0, lastSpokeAt = 0;
 export function isSpeaking() { return speechDepth > 0; }
 export const getFace = () => face;
 export function speak(text, opts = {}) {
   if (opts.react && speechDepth > 0) return Promise.resolve(false);
-  if (speechDepth >= 2 && !opts.important) return Promise.resolve(false);
+  if (speechDepth >= 2 && !opts.important && !brain.chatting) return Promise.resolve(false);   // only idle chatter is ever dropped
   speechDepth++;
   const run = speechChain.then(() => speakNow(text, opts)).catch(() => {}).finally(() => { speechDepth--; });
   speechChain = run;
@@ -55,9 +55,11 @@ async function speakNow(text, opts) {
   const style = mem.settings.voiceStyle || 'mix';
   const mood = opts.mood || EXPR_MOOD[face.expr] || 'neutral';
   if (style === 'beeps') { await sleep(chatter(mood, 3 + Math.min(10, Math.round(text.length / 6)))); return; }
-  if (style === 'mix' && !opts.noBeeps) await sleep(chatter(mood) + 120);
+  // A little chirp only when it starts talking after a quiet spell, never between sentences.
+  const quietFor = performance.now() - lastSpokeAt;
+  if (style === 'mix' && !opts.noBeeps && quietFor > 20000 && !brain.chatting) await sleep(Math.min(350, chatter(mood, 2)) + 60);
   await say(text, opts);
-  if (style === 'mix' && Math.random() < 0.3) chatter(mood, 2 + Math.floor(Math.random() * 3));
+  lastSpokeAt = performance.now();
 }
 export function beep(mood = 'neutral', n = 0) { return chatter(mood, n); }
 
@@ -65,7 +67,6 @@ export function beep(mood = 'neutral', n = 0) { return chatter(mood, n); }
 export function baseline() {
   if (brain.state === 'asleep' || brain.state === 'night') return 'asleep';
   if (brain.energy < 0.2) return 'sleepy';
-  if (brain.hunger > 0.85) return 'hungry';
   if (brain.boredom > 0.8) return 'bored';
   if (brain.happy > 0.55) return 'happy';
   return 'neutral';
@@ -271,7 +272,8 @@ function onFaceTrack(f) {
   const now = performance.now();
   // Turn the body toward the person if they're off to the side.
   const tt = turntable.connected;   // the turntable can make small, frequent corrections
-  if (!brain.busy && B.canTurn() && Math.abs(f.x) > (tt ? 0.3 : 0.55) && now - lastTurn > (tt ? 800 : 1500)) {
+  // The wheels never move just to look at him while he's talking (noisy, and it feels like it's leaving).
+  if (!brain.busy && (tt || (B.body.connected && !brain.chatting && mem.settings.wheelsFollow)) && Math.abs(f.x) > (tt ? 0.3 : 0.55) && now - lastTurn > (tt ? 800 : 1500)) {
     lastTurn = now; B.turnToward(f.x);
   }
   // Smile back when he smiles.
@@ -578,17 +580,11 @@ async function suitUp(deviceName) {
 const IDLE = [
   { w: 3, fn: async () => { face.look(rand(-1, 1), rand(-0.6, 0.4)); await sleep(800); face.look(rand(-1, 1), rand(-0.6, 0.4)); } },
   { w: 1.2, fn: async () => { emote('focused', 0); hud('Running diagnostics…', 1800); SFX.chirp(); await sleep(1600); hud(pick(['All systems nominal', 'Sensors: OK · Memory: OK', 'Diagnostics complete: 0 faults']), 2400); face.set(baseline()); } },
-  { w: 1, fn: async () => { emote('curious', 0); hud('Scanning room…', 2200); face.look(-1, 0); B.turnToward(-0.6); await sleep(900); face.look(1, 0); B.turnToward(0.6); await sleep(900); face.look(0, 0); face.set(baseline()); } },
+  { w: 1, fn: async () => { emote('curious', 0); hud('Scanning room…', 2200); face.look(-1, 0); if (turntable.connected) B.turnToward(-0.6); await sleep(900); face.look(1, 0); if (turntable.connected) B.turnToward(0.6); await sleep(900); face.look(0, 0); face.set(baseline()); } },
   { w: 0.8, fn: async () => { B.lookUp(); face.look(0, -0.8); await sleep(1200); B.lookLevel(); face.look(0, 0); } },
   { w: 0.6, fn: async () => { emote('focused', 0); hud('Recalibrating sensors', 1800); B.nod(); await sleep(1500); face.set(baseline()); } },
   { w: 0.5, fn: async () => { emote('happy', 0, 'music'); SFX.hum(); await sleep(1600); face.set(baseline()); } },
-  { w: 0.35, fn: async () => { face.set('sleepy'); await sleep(1500); face.set('asleep'); await sleep(1600); emote('surprised', 1500, 'exclaim'); await speak('I wasn\'t asleep. I was... running a background process.', { noBeeps: true }); } },
-  { w: 0.3, fn: async () => { if (!vision.face) return; emote('happy', 2000); await speak(pick([
-    'Fun fact: I\'ve been awake for ' + Math.max(1, Math.round(performance.now() / 60000)) + ' minutes. Time flies when you\'re a robot.',
-    'Just so you know, I\'m always learning. Tell me about anything new.',
-    `If you need anything, ${addr()}, just hold my face and ask.`,
-  ])); } },
-  { w: 0.5, fn: async () => { if (vision.face) { emote('happy', 2500); await speak(pick([`Would you care for a game, ${addr()}?`, 'I\'m available if you\'d like to do something.', `Anything I can help with, ${addr()}?`])); } } },
+  { w: 0.15, fn: async () => { face.set('sleepy'); await sleep(1500); face.set('asleep'); await sleep(1600); emote('surprised', 1500, 'exclaim'); await speak('I wasn\'t asleep. I was... running a background process.', { noBeeps: true }); } },
 ];
 function pickIdle() {
   const total = IDLE.reduce((s, i) => s + i.w, 0);
@@ -603,7 +599,7 @@ function tick() {
   const now = performance.now();
   const s = mem.settings;
   // Needs drift slowly over time.
-  brain.hunger = clamp(brain.hunger + 1 / (25 * 60), 0, 1);
+  // (No hunger drift: it has no way to pick up garbage yet, so it never asks for any.)
   brain.boredom = clamp(brain.boredom + (vision.face ? 1 / 240 : 1 / 120), 0, 1);
   brain.happy = clamp(brain.happy * 0.999 - (brain.boredom > 0.8 ? 0.001 : 0), -1, 1);
   brain.energy = battery.charging ? 1 : clamp(battery.level * 1.25, 0, 1);
@@ -619,13 +615,12 @@ function tick() {
       // What it starts on its own depends on what it wants: company, curiosity, play.
       const n = Life.needs();
       const want = Math.max(n.curiosity, n.company, n.play);
-      if (shouldChat() && Math.random() < 0.2 + want * 0.5) talk({ robotFirst: true });
+      if (shouldChat() && Math.random() < 0.08 + want * 0.15) talk({ robotFirst: true });
       else act(pickIdle());
     }
     // Talk about needs now and then.
     if (now - lastNeedTalk > 120000) {
-      if (brain.hunger > 0.75) { lastNeedTalk = now; act(async () => { emote('hungry', 2500); await speak(pick([`I haven't processed any debris in a while, ${addr()}. Shall we tidy up?`, 'Recycling bin is empty. Any trash to collect?'])); }); }
-      else if (brain.energy < 0.2) { lastNeedTalk = now; act(async () => { emote('sleepy', 2500); SFX.yawn(); await speak('Power reserves are getting low. I\'ll need charging soon.'); }); }
+      if (brain.energy < 0.2) { lastNeedTalk = now; act(async () => { emote('sleepy', 2500); SFX.yawn(); await speak('Power reserves are getting low. I\'ll need charging soon.'); }); }
     }
     if (!brain.busy && face.expr !== baseline() && !emoteTimer) face.set(baseline());
     // Moments it saves for when he's right there: friendship milestones, bedtime.

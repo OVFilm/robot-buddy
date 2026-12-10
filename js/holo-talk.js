@@ -38,7 +38,7 @@ export function show(spec, { seconds = 16, action } = {}) {
     lastT = t;
     const vx = vision.face ? vision.face.x : 0, vy = vision.face ? vision.face.y : 0;
     const yaw = (view.yaw ?? 0.45) + Math.sin(t * 0.22) * 0.5 + vx * 0.4, pitch = (view.pitch ?? 0.2) + vy * 0.2;
-    return frame(c, t, act, { yaw, pitch }, out);
+    return frame(c, t, act, { yaw, pitch, scale: cur?.spec?.scale || 1 }, out);
   } });
   keep(seconds);
   return true;
@@ -160,6 +160,8 @@ export function detectHolo(t) {
   if (/ (show me|bring up|load|open) (mark|mk) [a-z0-9]+ /.test(t)) return 'recall';
   if (cur && / (put it away|close (the )?hologram|hide (it|the hologram)|that's enough|stop the hologram|turn it off|go away hologram|clear (the )?hologram) /.test(t)) return 'hide';
   if (cur && / (save it|save that|keep it|save this|add it to my inventions) /.test(t)) return 'save';
+  if (cur && / (bigger|larger|huge|giant|gigantic|smaller|tiny|little|teeny) /.test(t) && / (make|it|that|so|more|even|way) /.test(t)) return 'resize';
+  if (cur && / (what kind|what is that|whats that|what is it|whats it called|what s that|which one|what type) /.test(t)) return 'whatIs';
   if (cur && / (make it|let it|can it|watch it|have it) /.test(t) && ACTIONS.some(([re]) => re.test(t))) return 'action';
   if (cur && / (test|fire|shoot) (the )?(lasers|laser|it) /.test(t)) return 'action';
   if (cur && / (make it|turn it|paint it|colou?r it) [a-z ]+ /.test(t) && colourOf(t)) return 'recolour';
@@ -191,6 +193,14 @@ export async function tryHolo(t, raw, { speak, emote, ask, SFX }) {
     hud(`Archive: Mark ${n}`, 2500); show(d.spec, { seconds: 18 }); emote('proud', 2000);
     await speak(`Mark ${n}. ${d.desc}`); return false;
   }
+  if (kind === 'resize') {
+    const up = / (bigger|larger|huge|giant|gigantic) /.test(t);
+    const s0 = cur.spec.scale || 1, s1 = Math.max(0.5, Math.min(1.8, s0 * (up ? 1.3 : 0.75)));
+    cur.spec = { ...cur.spec, scale: s1 }; keep(16); emote(up ? 'surprised' : 'happy', 1500);
+    await speak(s1 === s0 ? (up ? 'That\'s as big as it goes!' : 'That\'s as tiny as it goes!') : up ? pick(['Bigger! Whoa!', 'Super size!', 'Biiiiig.']) : pick(['Teeny tiny!', 'Shrink ray!', 'Smaller!']));
+    return false;
+  }
+  if (kind === 'whatIs') { keep(14); await speak(`That's ${describe(cur.spec).replace(/^One /, 'a ').replace(/\.$/, '')}.`); return false; }
   if (kind === 'save') { const m = saveDesign(cur.spec); hud(`Saved: Mark ${m}`, 3000); SFX.tada(); emote('proud', 2500); await speak(`Saved to the archive as Mark ${m}.`); return false; }
   if (kind === 'action') {
     const a = (ACTIONS.find(([re]) => re.test(t)) || [])[1] || 'spin';

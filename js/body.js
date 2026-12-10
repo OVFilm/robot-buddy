@@ -2,7 +2,7 @@
 // Messages are short JSON lines. The body stops its motors if heartbeats stop.
 import { bus, sleep, clamp } from './bus.js';
 import { mem, save } from './memory.js';
-import { turntable, turnPulse } from './turntable.js';
+import { turntable, turnPulse, wobble } from './turntable.js';
 
 const UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // phone -> robot
@@ -124,7 +124,7 @@ export async function shakeHead() {
 }
 
 export async function wiggle() {
-  for (let i = 0; i < 3; i++) { await drive(0.35, -0.35, 120); await sleep(130); await drive(-0.35, 0.35, 120); await sleep(130); }
+  if (turntable.connected) await wobble(3);
 }
 
 export async function spin(dir = 1, ms = 1400) { await drive(0.6 * dir, -0.6 * dir, ms); await sleep(ms); }
@@ -152,5 +152,6 @@ export function turnToward(x) {
 }
 
 // Small happy bounce used for reactions.
-export async function happyBounce() { await drive(0.3, 0.3, 120); await sleep(140); await drive(-0.3, -0.3, 120); }
+// Body language (happy bounce, wiggle) uses the quiet turntable, never the noisy wheels.
+export async function happyBounce() { if (turntable.connected) await wobble(2); }
 export async function backAway() { await drive(-0.5, -0.5, 500); await sleep(520); }

@@ -105,7 +105,8 @@ export function frame(c, t, act, view, out) {
   const W = M.map((m) => mul(glob, m));
   const cam = 3.2, n = c.n;
   if (!out.x || out.x.length < n) { out.x = new Float32Array(n); out.y = new Float32Array(n); out.a = new Float32Array(n); out.c = new Array(n); }
-  const proj = (q, k, col, bright = 1) => { const f = cam / (cam + q[2]); out.x[k] = q[0] * f; out.y[k] = -q[1] * f; out.a[k] = Math.max(0.25, Math.min(1, 0.75 - q[2] * 0.35)) * bright; out.c[k] = col; };
+  const sc = view.scale || 1;
+  const proj = (q, k, col, bright = 1) => { const f = cam / (cam + q[2]) * sc; out.x[k] = q[0] * f; out.y[k] = -q[1] * f; out.a[k] = Math.max(0.25, Math.min(1, 0.75 - q[2] * 0.35)) * bright; out.c[k] = col; };
   let k = 0;
   const parts = c.model.parts;
   for (const smp of c.samples) {
