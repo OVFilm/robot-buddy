@@ -159,6 +159,12 @@ export function findCostume(t) {
   return best;
 }
 
+// The costume's shapes (for faces that draw it solid instead of as pixels).
+export function costumeParts(id, colourOverride) {
+  const def = COSTUMES[id]; if (!def) return [];
+  return def.parts.map((p) => ({ s: p.s, c: p.main && colourOverride ? colourOverride : p.c, fx: p.fx || null }));
+}
+
 // ---------- turning a costume into pixel targets ----------
 export function compile(id, colourOverride, N = 680) {
   const def = COSTUMES[id]; if (!def) return null;
@@ -180,7 +186,7 @@ export function compile(id, colourOverride, N = 680) {
   });
   pts.sort(() => Math.random() - 0.5);
   const ys = pts.map((p) => p.y);
-  return { id, pts: pts.slice(0, N), eyes: def.eyes || {}, minY: Math.min(...ys), maxY: Math.max(...ys) };
+  return { id, pts: pts.slice(0, N), eyes: def.eyes || {}, minY: Math.min(...ys), maxY: Math.max(...ys), parts: costumeParts(id, colourOverride) };
 }
 
 // ---------- wearing ----------

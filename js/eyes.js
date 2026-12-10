@@ -75,11 +75,25 @@ export class SolidEyes {
   }
   // The costume, drawn once as glowing dots (re-drawn when it changes or the screen turns).
   rasterCostume() {
-    const c = this.cos, U = this.U, d = devicePixelRatio || 1, S = Math.ceil(U * 1.2);
-    const cv = document.createElement('canvas'); cv.width = cv.height = S * d;
-    const x = cv.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0);
-    const r = Math.max(1.6, U * 0.0055);
-    for (const q of c.pts) { const [cr, cg, cb] = q.c; x.fillStyle = `rgb(${cr},${cg},${cb})`; x.beginPath(); x.arc(S / 2 + q.x * U, S / 2 + q.y * U, r, 0, 6.283); x.fill(); }
+    // Solid shapes, to match the eyes: each part filled in its colour with a soft lighter edge.
+    const c = this.cos, U = this.U, d = Math.min(devicePixelRatio || 1, 2), S = Math.ceil(U * 1.2), N = Math.ceil(S * d);
+    const cv = document.createElement('canvas'); cv.width = cv.height = N;
+    const x = cv.getContext('2d'), img = x.createImageData(N, N), px = img.data;
+    const k = 1 / (U * d);
+    for (const part of c.parts || []) {
+      const [bx0, by0, bx1, by1] = part.s.box;
+      const i0 = Math.max(0, Math.floor((bx0 * U + S / 2) * d)), i1 = Math.min(N - 1, Math.ceil((bx1 * U + S / 2) * d));
+      const j0 = Math.max(0, Math.floor((by0 * U + S / 2) * d)), j1 = Math.min(N - 1, Math.ceil((by1 * U + S / 2) * d));
+      const [r, g, b] = part.c;
+      for (let j = j0; j <= j1; j++) {
+        const y = (j + 0.5) * k - S / 2 / U;
+        for (let i = i0; i <= i1; i++) {
+          if (!part.s.inside((i + 0.5) * k - S / 2 / U, y)) continue;
+          const o = (j * N + i) * 4; px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = 255;
+        }
+      }
+    }
+    x.putImageData(img, 0, 0);
     this.cosLayer = { cv, S };
   }
 
@@ -114,6 +128,7 @@ export class SolidEyes {
       else if (P.name === 'away') { px = 0.12; pk = 0.85; }
     }
     if (this.holo) { px = -0.3; py = -0.05; pk = 0.55; }
+    else if (this.cos) { pk *= 0.78; py += 0.11 + Math.max(0, (-(this.cos.minY ?? -0.38) - 0.38) * 0.7); }   // room for the hat (more for tall ones)
     this.pos.x = lerp(this.pos.x, px, pr); this.pos.y = lerp(this.pos.y, py, pr); this.pos.k = lerp(this.pos.k, pk, 0.12);
     if (P && P.name === 'zoom') this.gazeT.x = clamp(Math.cos((t - P.t0) * 5) * 2, -1, 1);
     if (this.holo) { try { this.holoOut = this.holo.tick(t - this.holoT0, this.holoOut) || this.holoOut; } catch (e) { console.warn('hologram', e); this.holo = null; } }
@@ -202,7 +217,9 @@ export class SolidEyes {
       if (!this.cosLayer) this.rasterCostume();
       const { cv, S } = this.cosLayer, k = this.pos.k;
       ctx.save(); ctx.globalAlpha = clamp(this.dim * this.formed, 0, 1);
-      ctx.translate(cx, cy + this.H * 0.07 * k); ctx.rotate(rot); ctx.scale(k * 0.85, k * 0.85);
+      // Costume shapes are measured from the eyes (eye centres at x = ±0.19): scale them to these eyes.
+      const f = 1.77 * this.H / this.U * k;
+      ctx.translate(cx, cy); ctx.rotate(rot); ctx.scale(f, f);
       ctx.shadowColor = 'rgba(255,255,255,0.35)'; ctx.shadowBlur = 8;
       ctx.drawImage(cv, -S / 2, -S / 2, S, S); ctx.restore();
     }
