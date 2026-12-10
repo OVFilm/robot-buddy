@@ -7,6 +7,7 @@ import { startMeaning } from './meaning.js';
 import { bus, sleep } from './bus.js';
 import { mem } from './memory.js';
 import { Face } from './face.js';
+import { Creature, CREATURE_FILES } from './creature.js';
 import { audioCtx, setVolume, SFX } from './sound.js';
 import { setMicStream, say } from './voice.js';
 import { bus as _bus } from './bus.js';
@@ -26,7 +27,8 @@ import { initHolo } from './holo-talk.js';
 import { initRoutines } from './routines.js';
 
 const canvas = document.getElementById('face');
-const face = new Face(canvas);
+// Lumi (the drawn creature) by default; the old pixel-eyes face is still there as a setting.
+const face = mem.settings.character === 'pixels' ? new Face(canvas) : new Creature(canvas);
 attachFace(face);
 attachFaceToGames(face);
 face.set('asleep');
@@ -98,7 +100,7 @@ async function boot() {
 document.getElementById('wake').addEventListener('click', boot, { once: true });
 
 // Make sure every model is stored on the phone for offline use: quietly fetch any that aren't cached yet.
-const OFFLINE_FILES = [
+const OFFLINE_FILES = [ ...CREATURE_FILES,
   'models/vosk-model-small-en-us-0.15.tar.gz', 'vendor/vosk/vosk.js',
   'models/minilm/model.onnx', 'models/minilm/vocab.txt', 'vendor/ort/ort.wasm.min.mjs', 'vendor/ort/ort-wasm-simd-threaded.mjs', 'vendor/ort/ort-wasm-simd-threaded.wasm',
   'vendor/mediapipe/vision_bundle.mjs', 'vendor/mediapipe/wasm/vision_wasm_internal.js', 'vendor/mediapipe/wasm/vision_wasm_internal.wasm',
