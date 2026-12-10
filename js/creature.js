@@ -89,14 +89,15 @@ export class Creature {
     this.cv.width = this.W * this.dpr; this.cv.height = this.H * this.dpr;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
-  // Recolour the body and sleeping pose once (a hue shift), not every frame.
+  // Recolour every piece once (a hue shift), not every frame.
   retint(hueOverride) {
     if (!this.ready) return;
     const want = hueOverride ?? (this.colour ? hueOf(this.colour) : NATURAL_HUE);
     const isTeal = this.colour && this.colour[0] === 47 && this.colour[1] === 230 && this.colour[2] === 208;   // the old default: keep Lumi blue
     const shift = isTeal || !this.colour && hueOverride == null ? 0 : want - NATURAL_HUE;
     this.tinted = {};
-    for (const k of ['body', 'sleep']) {
+    { const h = ((NATURAL_HUE + shift) % 360 + 360) % 360, f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (0.78 - 0.22 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); }; this.auraRGB = shift ? [f(0), f(8), f(4)] : [140, 215, 255]; }
+    for (const k of FILES) {   // body, sleeping pose, and every eye and mouth, so the face matches
       const im = this.img[k]; if (!im) continue;
       if (!shift) { this.tinted[k] = im; continue; }
       const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
@@ -124,6 +125,8 @@ export class Creature {
     x.filter = 'none'; x.globalAlpha = 0.5; x.drawImage(solid, 0, 0); x.globalAlpha = 1;
     return cv;
   }
+
+  pic(k) { return (this.tinted && this.tinted[k]) || this.img[k]; }
 
   // ---------- behaviour ----------
   life(dt) {
@@ -191,10 +194,12 @@ export class Creature {
     const alpha = clamp(this.dim * (0.15 + 0.85 * this.formed), 0, 1);
     // Sparkle trail and aura.
     ctx.globalCompositeOperation = 'lighter';
-    for (const p of this.sparks) { ctx.fillStyle = `rgba(190,235,255,${p.life * 0.6 * alpha})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
+    const [sr, sg, sb] = this.auraRGB || [140, 215, 255];
+    for (const p of this.sparks) { ctx.fillStyle = `rgba(${Math.min(255, sr + 50)},${Math.min(255, sg + 20)},${Math.min(255, sb)},${p.life * 0.6 * alpha})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.283); ctx.fill(); }
     const auraR = 330 * this.s * this.glow;
     const g = ctx.createRadialGradient(this.x, this.y + 60 * this.s, 0, this.x, this.y + 60 * this.s, auraR);
-    g.addColorStop(0, `rgba(140,215,255,${0.22 * alpha * this.glow})`); g.addColorStop(1, 'rgba(140,215,255,0)');
+    const [ar, ag, ab] = this.auraRGB || [140, 215, 255];
+    g.addColorStop(0, `rgba(${ar},${ag},${ab},${0.22 * alpha * this.glow})`); g.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
     ctx.fillStyle = g; ctx.fillRect(this.x - auraR, this.y + 60 * this.s - auraR, auraR * 2, auraR * 2);
     ctx.globalCompositeOperation = 'source-over';
     ctx.save();
@@ -228,14 +233,14 @@ export class Creature {
       if (kind === 'wink') kind = (side === 'L') === (this.face > 0) ? 'happy' : 'own';
       if (kind === 'own') {
         const lid = 1 - this.blink * 0.9;
-        put(this.img['eye' + side], cx + gx, cy + gy + (1 - lid) * 6, 1, lid);
-      } else put(this.img[`eye_${kind}${side}`], cx + gx * 0.5, cy + gy * 0.5);
+        put(this.pic('eye' + side), cx + gx, cy + gy + (1 - lid) * 6, 1, lid);
+      } else put(this.pic(`eye_${kind}${side}`), cx + gx * 0.5, cy + gy * 0.5);
     }
     let m = mouth;
     if (this.talking) m = this.amp > 0.65 ? 'talk2' : this.amp > 0.3 ? 'talk1' : (mouth === 'own' ? 'smile' : mouth);
     const [mx, my] = RIG.mouth;
-    if (m === 'own') put(this.img.mouth0, mx, my);
-    else put(this.img['mouth_' + m], mx, my + 3);
+    if (m === 'own') put(this.pic('mouth0'), mx, my);
+    else put(this.pic('mouth_' + m), mx, my + 3);
   }
   // Little signs above its head: zzz, ?, !, music, hearts, thinking dots.
   drawOverlay(alpha) {
