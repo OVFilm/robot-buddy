@@ -25,6 +25,13 @@ import { startBrainLink } from './llm.js';
 import { startTurntable } from './turntable.js';
 import { initHolo } from './holo-talk.js';
 import { initRoutines } from './routines.js';
+import { startDroid, wake as droidWake } from './droid.js';
+import { startDroidUI } from './droid-ui.js';
+import { startKeywords } from './keywords.js';
+
+// Droid mode (the default): Lumi beeps, babbles, plays games from picture buttons and knows a few
+// voice words. Talking mode (the old conversation experiment) is still there in the parent menu.
+const DROID = (mem.settings.mode || 'droid') !== 'talk';
 
 const canvas = document.getElementById('face');
 // Lumi (the drawn creature) by default; the old pixel-eyes face is still there as a setting.
@@ -59,7 +66,34 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // Some browsers never answer fullscreen/orientation/wake-lock requests; never let that stall waking up.
 const within = (p, ms = 1500) => Promise.race([Promise.resolve(p).catch(() => {}), new Promise((r) => setTimeout(r, ms))]);
 
+async function bootDroid() {
+  startHud();
+  document.getElementById('wake').classList.add('hidden');
+  audioCtx();
+  try { await within(document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })); } catch (e) {}
+  try { await within(screen.orientation?.lock?.('landscape')); } catch (e) {}
+  within(keepAwake());
+  startMotion();
+  startBattery();
+  if (!mem.robotName) mem.robotName = 'Lumi';
+  startDroidUI();
+  startDroid(face);
+  if (mem.settings.mic) {
+    try { setMicStream(await openMic()); startKeywords(); } catch (e) { console.warn('mic unavailable', e); }
+  }
+  if (mem.settings.camera) {
+    try { await startCamera(); } catch (e) { console.warn('camera unavailable', e); }
+  }
+  if (B.hasBluetooth && mem.settings.btKnown) B.connect().catch(() => {});
+  setTimeout(startTurntable, 3000);
+  if (needsSetup()) await showSetup();          // a parent types his name once
+  brain.state = 'awake';                         // (lets the app update itself only before waking)
+  await droidWake();
+  setTimeout(calibrateMotion, 1500);
+}
+
 async function boot() {
+  if (DROID) return bootDroid();
   startHud();
   document.getElementById('wake').classList.add('hidden');
   audioCtx();

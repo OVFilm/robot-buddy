@@ -259,8 +259,10 @@ int edgeHits = 0;
 bool noFloorAhead() {
   if (!edgeStop) return false;
   int l = analogRead(LINE_L_PIN), m = analogRead(LINE_M_PIN), r = analogRead(LINE_R_PIN);
-  // All three see nothing (the car is lifted or at a table edge), several readings in a row.
-  bool none = l > EDGE_THRESHOLD && m > EDGE_THRESHOLD && r > EDGE_THRESHOLD;
+  // Two of the three see no floor (a table edge or the top of the stairs, even at an angle),
+  // several readings in a row so one dark spot on the floor doesn't stop it.
+  int off = (l > EDGE_THRESHOLD) + (m > EDGE_THRESHOLD) + (r > EDGE_THRESHOLD);
+  bool none = off >= 2;
   edgeHits = none ? edgeHits + 1 : 0;
   return edgeHits >= 3;
 }
@@ -485,7 +487,8 @@ void loop() {
   if (driving && driveUntil && now >= driveUntil) stopMotors();
 
   // --- Don't drive off a table, and don't ram into things going forward.
-  bool goingForward = driving && (curL + curR) > 0.05;
+  // Floor sensors are at the front: check going forward and while turning on the spot.
+  bool goingForward = driving && (curL + curR) > -0.05 && (fabs(curL) + fabs(curR)) > 0.05;
   static uint32_t lastEdgeCheck = 0;
   bool checkEdge = now - lastEdgeCheck >= 20; if (checkEdge) lastEdgeCheck = now;
   if (goingForward && checkEdge && noFloorAhead()) {

@@ -68,6 +68,15 @@ export class Creature {
   }
   look(x, y) { this.gazeT.x = clamp(x, -1, 1); this.gazeT.y = clamp(y, -1, 1); }
   doBlink() { if (this.blinkT <= 0) this.blinkT = 0.22; }
+  // Whole-body moves for the droid antics: zoom, hide, peek, faint, bounce, shiver, close, far,
+  // tail (spin round and round), away (turned away, eyes shut), or 'at' {x, y, s} (0..1 of the screen).
+  act(name, secs = 2, opt = {}) {
+    this.pose = { name, t0: this.T, until: this.T + secs, ...opt };
+    // Peeking pops in from just past that edge of the screen.
+    if (name === 'peek') { this.x = opt.side > 0 ? this.W * 1.2 : -this.W * 0.2; this.y = this.H * (opt.y ?? 0.6); this.vx = this.vy = 0; }
+  }
+  endAct() { this.pose = null; }
+  hit(px, py) { return Math.hypot(px - this.x, py - (this.y + 40 * this.s)) < Math.max(70, 260 * this.s); }
   setTalking(on) { this.talking = on; }
   setDim(v) { this.dimT = clamp(v, 0.15, 1); }
   setListening(on) { this.listening = on; }
@@ -155,16 +164,34 @@ export class Creature {
       tx = this.wander.x; ty = this.wander.y; ts = H / 1150;
     }
     if (this.cos) ts *= 0.92;
-    // Springy swimming toward the target.
-    const k = asleep ? 0.6 : 1.4, damp = 0.9;
+    // A whole-body move overrides where it floats.
+    let k = asleep ? 0.6 : 1.4, poseTilt = null;
+    const P = this.pose && this.T < this.pose.until ? this.pose : (this.pose = null);
+    if (P) {
+      const q = T - P.t0;
+      if (P.name === 'zoom') { tx = W * (0.5 + 0.48 * Math.sin(q * 4.5)); ty = H * (0.42 + 0.12 * Math.sin(q * 9)); ts = H / 1400; k = 5; }
+      else if (P.name === 'hide') { ty = H * 1.7; k = 3; }
+      else if (P.name === 'peek') { tx = W * (P.side > 0 ? 0.9 : 0.1); ty = H * (P.y ?? 0.6); ts = H / 700; k = 6; poseTilt = (P.side > 0 ? -1 : 1) * 0.35; }
+      else if (P.name === 'faint') { tx = this.x; ty = H * 0.78; ts = H / 800; poseTilt = 1.45 * (P.dir || 1); k = 2; }
+      else if (P.name === 'bounce') { ty = H * 0.58 - Math.abs(Math.sin(q * 7)) * H * 0.14; tx = W * 0.5; ts = H / 650; k = 6; }
+      else if (P.name === 'close') { tx = W * 0.5; ty = H * 0.66; ts = H / 360; k = 2.5; }
+      else if (P.name === 'far') { ts = H / 2400; k = 1.5; }
+      else if (P.name === 'tail') { this.spin += dt * 9; tx = W * 0.5; ty = H * 0.5; }
+      else if (P.name === 'away') { tx = W * 0.5; ty = H * 0.5; ts = H / 700; }
+      else if (P.name === 'at') { tx = W * P.x; ty = H * P.y; ts = H / (P.s || 1000); k = P.k || 4; }
+      if (P.name === 'shiver') { this.x += Math.sin(T * 70) * 3; }
+    } else if (this.spin && !this.spinV) this.spin = 0;
+    const damp = 0.9;
     this.vx = (this.vx + (tx - this.x) * k * dt) * damp; this.vy = (this.vy + (ty - this.y) * k * dt) * damp;
     this.x += this.vx * dt * 3; this.y += this.vy * dt * 3;
     this.s = lerp(this.s, ts, 0.04);
     // Face the way it's swimming (only when moving with purpose), tilt into the turn, bob.
-    if (Math.abs(this.vx) > 14 && !engaged) this.faceT = Math.sign(this.vx) < 0 ? 1 : -1;
+    if (P && P.name === 'zoom') this.faceT = Math.cos((T - P.t0) * 4.5) > 0 ? -1 : 1;
+    else if (Math.abs(this.vx) > 14 && !engaged) this.faceT = Math.sign(this.vx) < 0 ? 1 : -1;
     if (engaged || asleep) this.faceT = this.gaze.x > 0.35 ? -1 : 1;
+    if (P && P.name === 'away') { this.faceT = -1; this.blink = 1; }
     this.face = lerp(this.face, this.faceT ?? 1, 0.12);
-    this.tilt = lerp(this.tilt, clamp(this.vx / 900, -0.22, 0.22) + (this.listening ? 0.06 : 0), 0.08);
+    this.tilt = lerp(this.tilt, poseTilt ?? (clamp(this.vx / 900, -0.22, 0.22) + (this.listening ? 0.06 : 0)), poseTilt != null ? 0.12 : 0.08);
     if (this.spinV > 0) { this.spin += dt * 6.283 * 1.1; if (this.spin >= 6.283 * this.spinV) { this.spin = 0; this.spinV = 0; } }
     this.squash = Math.max(0, this.squash - dt * 2.5);
     // Glow, dim, voice.
