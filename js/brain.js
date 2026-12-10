@@ -9,6 +9,7 @@ import { say, parrot, speaking } from './voice.js';
 import { vision } from './vision.js';
 import { battery, isBedtime, pauseMic } from './senses.js';
 import * as B from './body.js';
+import { turntable } from './turntable.js';
 import { talk, shouldChat, chatActivity } from './chat.js';
 import { findWake, claimUtterance } from './ears.js';
 
@@ -269,7 +270,8 @@ function onFaceTrack(f) {
   onFaceTrack.t = setTimeout(() => (face.autoGaze = true), 1500);
   const now = performance.now();
   // Turn the body toward the person if they're off to the side.
-  if (!brain.busy && B.body.connected && Math.abs(f.x) > 0.55 && now - lastTurn > 1500) {
+  const tt = turntable.connected;   // the turntable can make small, frequent corrections
+  if (!brain.busy && B.canTurn() && Math.abs(f.x) > (tt ? 0.3 : 0.55) && now - lastTurn > (tt ? 800 : 1500)) {
     lastTurn = now; B.turnToward(f.x);
   }
   // Smile back when he smiles.

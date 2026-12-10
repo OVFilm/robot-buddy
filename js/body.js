@@ -2,6 +2,7 @@
 // Messages are short JSON lines. The body stops its motors if heartbeats stop.
 import { bus, sleep, clamp } from './bus.js';
 import { mem, save } from './memory.js';
+import { turntable, turnPulse } from './turntable.js';
 
 const UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // phone -> robot
@@ -138,8 +139,11 @@ export async function dance() {
 }
 
 // Turn toward something seen by the camera (x: -1 left .. 1 right).
+// With the turntable connected, the phone turns on it instead of the whole car.
+export const canTurn = () => body.connected || turntable.connected;
 export function turnToward(x) {
   if (Math.abs(x) < 0.15) return Promise.resolve();
+  if (turntable.connected) return turnPulse(x);
   const p = clamp(x * 0.5, -0.45, 0.45);
   return drive(p, -p, 150);
 }

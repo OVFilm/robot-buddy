@@ -21,6 +21,7 @@ import { initWardrobe } from './costumes.js';
 import { startPerception } from './perceive.js';
 import { startReactions } from './perceive-talk.js';
 import { startBrainLink } from './llm.js';
+import { startTurntable } from './turntable.js';
 import { initHolo } from './holo-talk.js';
 import { initRoutines } from './routines.js';
 
@@ -84,6 +85,7 @@ async function boot() {
   setTimeout(startMeaning, 6000);   // meaning matcher (loads in the background)
   startReactions();
   startBrainLink();   // the offline brain in Termux, if it's installed
+  setTimeout(startTurntable, 3000);   // the 360° turntable neck, if it was paired before
   setTimeout(startPerception, 12000); // gestures + sound recognition (load after speech, to spread the work)
   startGames();
   if (needsSetup()) await showSetup();          // a parent types his name once

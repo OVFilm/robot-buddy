@@ -19,6 +19,7 @@ import { perceive } from './perceive.js';
 import { llm } from './llm.js';
 import { levelName } from './life.js';
 import * as B from './body.js';
+import * as TT from './turntable.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -173,8 +174,13 @@ function openParent() {
       <button id="pConnect">${B.body.connected ? 'Body connected ✓' : 'Connect robot body'}</button>
       <button class="ghost" id="pTestDrive">Test drive</button>
       <button class="ghost" id="pTestNeck">Test neck</button>
+      <button id="pTT">${TT.turntable.connected ? 'Turntable connected ✓' : 'Connect turntable'}</button>
+      <button class="ghost" id="pTestTT">Test turntable</button>
       <button class="ghost" id="pClose">Close</button>
     </div>
+
+    <label><input type="checkbox" id="pTTFlip" ${s.turntableFlip ? 'checked' : ''}>Turntable turns the wrong way (flip it)</label>
+    <label><input type="checkbox" id="pTTRecon" ${s.turntableReconnect ? 'checked' : ''}>Turntable gets stuck spinning (use the slower, safer reset)</label>
 
     <h3>Names</h3>
     <div class="row">
@@ -254,7 +260,7 @@ function openParent() {
     $('pStatus').textContent =
       `State: ${brain.state}${brain.game ? ' (playing ' + brain.game + ')' : ''}  Mood: ${brain.happy.toFixed(2)}  Hunger: ${brain.hunger.toFixed(2)}  Boredom: ${brain.boredom.toFixed(2)}\n` +
       `Phone battery: ${Math.round(battery.level * 100)}%${battery.charging ? ' (charging)' : ''}   Robot battery: ${B.body.battery ?? '—'} V\n` +
-      `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}\n` +
+      `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}   Turntable: ${TT.turntable.connected ? 'connected' : '—'}\n` +
       `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
       `Friendship: ${levelName()} (${Math.round(mem.life?.bond || 0)} pts)   Needs: ${Object.entries(mem.life?.needs || {}).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ')}\n` +
       `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Brain: ${llm.ready ? 'online (' + (llm.model || 'local') + ')' : mem.settings.brain === false ? 'off' : 'not running' + (llm.lastError ? ' · ' + llm.lastError : '')}  Hands: ${perceive.hands}  Sounds: ${perceive.sounds}  Objects: ${perceive.objects}  Reading: ${perceive.reading}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
@@ -277,7 +283,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
-    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked;
+    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked; s.turntableFlip = $('pTTFlip').checked; s.turntableReconnect = $('pTTRecon').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);
@@ -285,6 +291,11 @@ function openParent() {
   $('pClose').onclick = () => { commit(); clearInterval(iv); $('parent').classList.add('hidden'); };
   $('pTestDrive').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); await B.drive(0.4, 0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.drive(-0.4, -0.4, 400); await new Promise((r) => setTimeout(r, 600)); await B.wiggle(); };
   $('pTestNeck').onclick = async () => { if (!B.body.connected) return alert('Connect the robot body first.'); for (const a of [40, 140, 90]) { await B.servo('neck', a, 120); await new Promise((r) => setTimeout(r, 900)); } };
+  $('pTT').onclick = async () => {
+    try { await TT.connectTurntable({ choose: true }); $('pTT').textContent = 'Turntable connected ✓'; }
+    catch (e) { alert('Could not connect: ' + e.message); }
+  };
+  $('pTestTT').onclick = async () => { commit(); if (!TT.turntable.connected) return alert('Connect the turntable first.'); await TT.testTurntable(); };
   $('pConnect').onclick = async () => {
     try { await B.connect({ choose: true }); $('pConnect').textContent = 'Body connected ✓'; }
     catch (e) { alert('Could not connect: ' + e.message); }
