@@ -137,7 +137,6 @@ const SOUND_MAP = [
   [/(laughter|giggle|chuckle|baby laughter|belly laugh)/i, 'laugh'],
   [/^(dog|bark|yip|bow-wow|howl)/i, 'dog'],
   [/^(cat|meow|purr)/i, 'cat'],
-  [/(doorbell|ding-dong|knock)/i, 'door'],
   [/(crying, sobbing|baby cry|whimper)/i, 'crying'],
   [/^(whistling|whistle)$/i, 'whistle'],
   [/reversing beeps/i, 'reversing'],

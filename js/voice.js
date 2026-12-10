@@ -107,8 +107,10 @@ export async function parrot(seconds = 3) {
 
 // ---------- Push-to-talk commands ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-// True when either the offline ears or the phone's own speech service can hear words.
-export let canListen = !!SR;
+// True once the offline ears can hear words. Chrome's own recogniser sends audio to Google,
+// so it is never used unless a parent switches it on (settings.cloudSpeech), which the app never does by itself.
+const cloudOK = () => !!SR && mem.settings.cloudSpeech === true;
+export let canListen = cloudOK();
 bus.on('earsStatus', (e) => { if (e.ready) canListen = true; });
 
 // Command words, matched forgivingly (a 5-year-old's speech is hard to recognize).
@@ -147,7 +149,7 @@ export function matchCommand(alternatives) {
 export let lastListen = { text: '', error: '', at: 0 };
 export async function listen(timeoutMs = 6000) {
   // Offline ears first: nothing leaves the phone, and no need to free the microphone.
-  if (earsReady() && mem.settings.offlineEars !== false) {
+  if (earsReady()) {
     bus.emit('listening', { on: true });
     const r = await listenOnce(timeoutMs);
     bus.emit('listening', { on: false });
@@ -156,7 +158,7 @@ export async function listen(timeoutMs = 6000) {
     bus.emit('heard', lastListen);
     return res;
   }
-  if (!SR) return { cmd: null, text: '', error: 'unsupported' };
+  if (!cloudOK()) return { cmd: null, text: '', error: earsReady() ? '' : 'not-ready' };
   // Let go of the mic so Android's recogniser can use it.
   const hadMic = !!getMicStream();
   releaseMic();

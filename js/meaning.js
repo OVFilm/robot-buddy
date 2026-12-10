@@ -136,7 +136,6 @@ export const INTENTS = [
   { say: 'lets play a game', ex: ['lets play a game', 'im bored', 'what can we do', 'play with me', 'i dont know what to do'] },
   { say: 'what time is it', ex: ['what time is it', 'tell me the time', 'is it late', 'whats the time right now'] },
   { say: 'what day is it', ex: ['what day is it', 'whats the date today', 'is it the weekend'] },
-  { say: 'what is the weather', ex: ['what is the weather', 'is it cold outside', 'do i need my coat', 'is it going to snow', 'whats it like outside'] },
   { say: 'status report', ex: ['status report', 'how are your batteries', 'are you working properly', 'check your systems'] },
   { say: 'lights on', ex: ['lights on', 'its too dark in here', 'i cant see anything', 'can you be a flashlight', 'make it bright'] },
   { say: 'time me', ex: ['time me', 'see how fast i can run', 'start a stopwatch', 'race me', 'count how long it takes'] },

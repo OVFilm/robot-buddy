@@ -14,7 +14,8 @@ import { tryCustomize, colourIn, applyColour } from './customize.js';
 import { meaning, understand, colourFromDescription } from './meaning.js';
 import { metaIntent, requestIntent, correction } from './intents.js';
 import { tryTool, inventionAnswer } from './tools.js';
-import { tryCostume } from './costumes.js';
+import { tryCostume, wearing } from './costumes.js';
+import { routeIntent, asCommand, soundsLikeRequest } from './intent.js';
 import { llm, think, noteTurn, moodOf } from './llm.js';
 import { lookup as encLookup } from './encyclopedia.js';
 import { tryPerceive, encyclopediaQuestion, answerFact } from './perceive-talk.js';
@@ -245,7 +246,9 @@ async function ask(text, mood, p) {
 // ---------- Main reply logic ----------
 // Returns true if the robot asked something and is waiting for an answer.
 export async function converse(raw, opts = {}) {
-  raw = stripFillers(raw);
+  raw = stripFillers(raw)
+    .replace(/\b(show me|can you show me|let me see) what (an?|the|some) (.+?) (looks?|look) like\b/i, 'show me $2 $3')
+    .replace(/\bwhat (does|do) (an?|the) (.+?) look like\b/i, 'show me $2 $3');
   const t = norm(raw);
   lastChatAt = Date.now();
   brain.lastInteract = performance.now();
@@ -397,7 +400,7 @@ export async function converse(raw, opts = {}) {
   if (has(t, 'who made you', 'who built you', 'where did you come from')) return line(`Your dad built me, ${K()}. Specifically for you.`, 'happy');
   if (has(t, 'where do you live')) return line('Here, with you. This is my base of operations.', 'happy');
   if (has(t, 'do you sleep', 'do you dream')) return line('I go into standby at night. If I dream, I suspect it\'s about garbage trucks.', 'curious');
-  if (has(t, 'what can you do', 'what do you do', 'help')) return line('Quite a lot. I can answer questions, explain how things work, tell you facts, set timers, check the weather, give status reports, play games like hide and seek and freeze dance, tell stories, invent things with you, and remember everything you teach me.', 'happy');
+  if (has(t, 'what can you do', 'what do you do', 'help')) return line('Quite a lot. I can answer questions, explain how things work, tell you facts, set timers, play games like hide and seek and freeze dance, tell stories, invent things with you, and remember everything you teach me.', 'happy');
   const favAsk = t.match(/ (whats|what is|whats is) your favou?rite (\w+)/);
   if (favAsk) {
     const thing = favAsk[2];
@@ -588,7 +591,16 @@ export async function converse(raw, opts = {}) {
 
   // 8) The brain, when it's running, does the actual talking from here on: questions,
   // chit-chat, stories about his day. My files go along as background facts.
+  // 7z) Worded some other way? The brain works out which action he meant, and the command code above does it.
+  if (brainOn() && !opts.fromRouter && soundsLikeRequest(t)) {
+    bus.emit('thinking', { on: true, ms: 2500 });
+    const a = await routeIntent(raw, { wearing: wearing() });
+    bus.emit('thinking', { on: false });
+    const cmd = a && asCommand(a);
+    if (cmd) { hud(`Understood: ${cmd}`, 2200); return converse(cmd, { fromRouter: true, skipPending: true, origRaw: raw }); }
+  }
   if (brainOn()) {
+    if (opts.origRaw) { raw = opts.origRaw; }
     const enc0 = encyclopediaQuestion(t);
     const b = await brainAnswer(raw, t, enc0 ? 'Answer using the facts below, in your own simple words.' : '');
     if (b !== undefined) return b;
@@ -880,7 +892,7 @@ async function topicChat(name, t) {
   if (newThought(t) && !/^ (tell me|show me|lets|let s) /.test(t)) {
     // A question it can't really answer without the brain: be honest, then share something it does know.
     await speak(pick([`Ooh, good question! I don't know that one yet.`, `Hmm! I'm not sure about that one.`]), { mood: 'curious' });
-    if (tp.facts.length) { await speak(`But here's a cool ${name === 'markrober' ? 'Mark Rober' : 'one'} fact. ${fresh(tp.facts, name + 'f')}`, { noBeeps: true }); return ask(pick(['Did you know that?', 'Isn\'t that cool?']), 'curious', DIDYOUKNOW); }
+    if (tp.facts.length) { await speak(`${name === 'markrober' ? 'But here\'s a cool Mark Rober fact.' : 'But here\'s a cool one.'} ${fresh(tp.facts, name + 'f')}`, { noBeeps: true }); return ask(pick(['Did you know that?', 'Isn\'t that cool?']), 'curious', DIDYOUKNOW); }
     return true;
   }
   const r = Math.random();

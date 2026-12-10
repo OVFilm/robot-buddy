@@ -1,11 +1,11 @@
 // Offline support. App files are fetched fresh when online (so updates show up
 // after a refresh) and served from the cache when offline.
-const CACHE = 'robot-buddy-v20';
+const CACHE = 'robot-buddy-v21';
 const MODELS = 'robot-buddy-models-v1';   // big model files: kept across app updates
 const CORE = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'markers.html',
   'js/main.js', 'js/bus.js', 'js/face.js', 'js/sound.js', 'js/voice.js', 'js/senses.js',
-  'js/vision.js', 'js/body.js', 'js/brain.js', 'js/games.js', 'js/ui.js', 'js/memory.js', 'js/chat.js', 'js/chat-topics.js', 'js/learn.js', 'js/persona.js', 'js/hud.js', 'js/skills.js', 'js/explain.js', 'js/onboarding.js', 'js/customize.js', 'js/tools.js', 'js/intents.js', 'js/ears.js', 'js/meaning.js', 'js/life.js', 'js/costumes.js', 'js/perceive.js', 'js/perceive-talk.js', 'js/encyclopedia.js', 'js/llm.js', 'js/holo.js', 'js/holo-models.js', 'js/holo-icons.js', 'js/holo-talk.js', 'js/routines.js', 'js/senses-worker.js', 'js/senses-link.js', 'js/turntable.js',
+  'js/vision.js', 'js/body.js', 'js/brain.js', 'js/games.js', 'js/ui.js', 'js/memory.js', 'js/chat.js', 'js/chat-topics.js', 'js/learn.js', 'js/persona.js', 'js/hud.js', 'js/skills.js', 'js/explain.js', 'js/onboarding.js', 'js/customize.js', 'js/tools.js', 'js/intents.js', 'js/ears.js', 'js/meaning.js', 'js/life.js', 'js/costumes.js', 'js/perceive.js', 'js/perceive-talk.js', 'js/encyclopedia.js', 'js/llm.js', 'js/holo.js', 'js/holo-models.js', 'js/holo-icons.js', 'js/holo-talk.js', 'js/routines.js', 'js/senses-worker.js', 'js/senses-link.js', 'js/turntable.js', 'js/intent.js',
   'vendor/cv.js', 'vendor/aruco.js', 'vendor/face-api/face-api.esm.js',
   'vendor/face-api/model/tiny_face_detector_model-weights_manifest.json', 'vendor/face-api/model/tiny_face_detector_model.bin',
   'vendor/face-api/model/face_landmark_68_tiny_model-weights_manifest.json', 'vendor/face-api/model/face_landmark_68_tiny_model.bin',

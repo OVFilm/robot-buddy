@@ -1,4 +1,4 @@
-// Assistant skills: explanations, timers and reminders, weather, status reports, spelling, protocols.
+// Assistant skills: explanations, timers and reminders, status reports, spelling, protocols.
 import { bus } from './bus.js';
 import { mem, save } from './memory.js';
 import { brain, speak, emote, doCommand } from './brain.js';
@@ -45,52 +45,13 @@ function parseDuration(t) {
 }
 const fmtLeft = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)} minute${Math.floor(s / 60) === 1 ? '' : 's'} and ${s % 60} seconds` : `${s} seconds`; };
 
-// ---------- Weather ----------
-let weatherCache = null;
-const WMO = { 0: 'clear skies', 1: 'mostly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'foggy', 48: 'foggy', 51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 61: 'light rain', 63: 'rain', 65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain', 71: 'light snow', 73: 'snowing', 75: 'heavy snow', 77: 'snow grains', 80: 'rain showers', 81: 'rain showers', 82: 'heavy showers', 85: 'snow showers', 86: 'heavy snow showers', 95: 'a thunderstorm', 96: 'a thunderstorm with hail', 99: 'a thunderstorm with hail' };
-async function getWeather() {
-  const town = (mem.settings.town || '').trim();
-  if (!town) return { error: 'notown' };
-  if (weatherCache && weatherCache.town === town && Date.now() - weatherCache.at < 20 * 60000) return weatherCache;
-  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 7000);
-  try {
-    let geo = mem.settings.townGeo;
-    if (!geo || geo.town !== town) {
-      const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(town)}&count=1`, { signal: ctl.signal }).then((r) => r.json());
-      const r0 = g.results && g.results[0];
-      if (!r0) return { error: 'notfound' };
-      geo = { town, lat: r0.latitude, lon: r0.longitude, name: r0.name };
-      mem.settings.townGeo = geo; save();
-    }
-    const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${geo.lat}&longitude=${geo.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=auto&forecast_days=2`, { signal: ctl.signal }).then((r) => r.json());
-    weatherCache = { town, name: geo.name, at: Date.now(), cur: w.current, daily: w.daily };
-    return weatherCache;
-  } catch (e) { return { error: 'offline' }; } finally { clearTimeout(to); }
-}
-function weatherAdvice(feels, code) {
-  if ([61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99, 51, 53, 55].includes(code)) return 'I\'d recommend a raincoat.';
-  if (feels <= -15) return 'Extremely cold. Full winter gear: snowsuit, hat, mitts and boots.';
-  if (feels <= -5) return 'Cold. Snowsuit, hat and mittens are advised.';
-  if (feels <= 5) return 'A warm coat and a hat would be sensible.';
-  if (feels <= 15) return 'A sweater or light jacket should do.';
-  if (feels >= 27) return 'Hot out. Sun hat and plenty of water.';
-  return 'Comfortable weather. Perfect for outdoor engineering.';
-}
-
-// ---------- Unanswered questions (shown to parents) ----------
-function logQuestion(raw) {
-  mem.unanswered = mem.unanswered || [];
-  mem.unanswered.push({ q: raw.slice(0, 120), at: Date.now() });
-  mem.unanswered = mem.unanswered.slice(-30);
-  save();
-}
+// (No weather: the robot works fully offline.)
 
 let lastExplain = null;
 
 // Does this sound like a skill request? (No side effects.)
 export function detectSkill(t) {
   if (has(t, 'timer', 'remind me', 'reminder', 'countdown', 'count down')) return 'timer';
-  if (has(t, 'weather', 'temperature', 'what should i wear', 'do i need a coat', 'do i need a jacket')) return 'weather';
   if (has(t, 'status report', 'diagnostics', 'system check', 'run a diagnostic')) return 'status';
   if (/ (how do you spell|how do i spell|spell) /.test(t)) return 'spell';
   if (has(t, 'self destruct', 'destruct', 'party protocol', 'house party', 'party mode', 'sentry mode', 'guard mode', 'security mode', 'cleanup protocol', 'clean up protocol', 'garbage protocol', 'scan the room', 'standby', 'sleep mode', 'power down', 'shut down')) return 'protocol';
@@ -122,24 +83,10 @@ export async function trySkill(t, raw, askFn, brain) {
     return line(label ? `Reminder set. In ${d.text}, I'll remind you to ${label}.` : `Timer set for ${d.text}. ${P.ack()}`);
   }
 
-  // --- Weather
-  if (has(t, 'weather', 'temperature', 'cold outside', 'hot outside', 'raining', 'snowing', 'what should i wear', 'do i need a coat', 'do i need a jacket')) {
-    emote('focused', 0); hud('Contacting weather service…', 2000);
-    const w = await getWeather();
-    emote('neutral', 0);
-    if (w.error === 'notown') return line('I don\'t know which town we\'re in yet. A grown-up can set it in my settings.');
-    if (w.error === 'notfound') return line('I couldn\'t find our town on the map. A grown-up may need to check the spelling in my settings.');
-    if (w.error) return line('I can\'t reach the weather service right now. Possibly no internet.');
-    const c = w.cur; const temp = Math.round(c.temperature_2m); const feels = Math.round(c.apparent_temperature);
-    const desc = WMO[c.weather_code] || 'mixed conditions';
-    hud(`${w.name}: ${temp}°C · ${desc}`, 5000);
-    const tomorrow = has(t, 'tomorrow');
-    if (tomorrow && w.daily) {
-      const hi = Math.round(w.daily.temperature_2m_max[1]), lo = Math.round(w.daily.temperature_2m_min[1]);
-      return line(`Tomorrow in ${w.name}: ${WMO[w.daily.weather_code[1]] || 'mixed conditions'}, with a high of ${hi} and a low of ${lo} degrees.`);
-    }
-    const feelsBit = Math.abs(feels - temp) >= 3 ? `, but it feels like ${feels}` : '';
-    return line(`Currently ${temp} degrees in ${w.name}${feelsBit}, with ${desc}. ${weatherAdvice(feels, c.weather_code)}`);
+  // --- Weather: it can't look outside the window, and it never goes online.
+  if (has(t, 'weather', 'cold outside', 'hot outside', 'raining', 'snowing', 'what should i wear', 'do i need a coat', 'do i need a jacket')) {
+    emote('curious', 2000);
+    return line(pick(['Hmm, I can\'t see outside from in here! Can you look out the window and tell me?', 'I\'m an indoor robot, so I don\'t know! Peek outside and tell me what it\'s like.']));
   }
 
   // --- Status report

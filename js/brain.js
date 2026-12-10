@@ -530,7 +530,6 @@ async function greetFirstToday(name) {
     lines.push(`It's ${new Date().toLocaleDateString('en-CA', { weekday: 'long' })}.`);
     if (Life.anniversary()) lines.push(`And it's been exactly ${Life.anniversary()} since we met.`);
     await speak(lines.join(' '));
-    if (mem.settings.town) { try { const { trySkill } = await import('./skills.js'); await trySkill(' whats the weather ', 'weather', async () => false); } catch (e) {} }
     return;
   }
   const usual = Life.usualHour();

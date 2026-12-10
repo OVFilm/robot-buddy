@@ -235,7 +235,7 @@ export function detectCostume(t) {
   if (/ (take off|remove|lose|no more|get rid of|stop wearing|take your) /.test(t) && WARDROBE.test(t)) return 'off';
   if (/ (normal face|no costume|no hat|plain face) /.test(t)) return 'off';
   if (/ what (are you|you're|you are) wearing /.test(t) || / (what|which) costumes? /.test(t) || / what can you (dress|be|wear) /.test(t)) return 'list';
-  if (wearing() && colourIn(t) && WARDROBE.test(t) && / (make|turn|change|paint|colou?r) /.test(t)) return 'recolour';
+  if (wearing() && colourIn(t) && (WARDROBE.test(t) || / (make|turn|paint|colou?r|change) (it|that|this) /.test(t)) && / (make|turn|change|paint|colou?r) /.test(t)) return 'recolour';
   const id = findCostume(t);
   const verb = / (put on|wear|wearing|be a|be an|be the|dress up|dress as|turn into|become|you are a|you're a|costume|try on|pretend to be|look like a) /.test(t);
   if (id && (verb || WARDROBE.test(t))) return 'wear:' + id;

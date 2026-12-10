@@ -13,7 +13,7 @@ import { allKnown, forget, recall } from './learn.js';
 import { COLOURS, applyColour } from './customize.js';
 import { resetFirstMeeting } from './onboarding.js';
 import { deleteInvention } from './tools.js';
-import { ears } from './ears.js';
+import { whisper, ears } from './ears.js';
 import { COSTUMES, compile } from './costumes.js';
 import { perceive } from './perceive.js';
 import { llm } from './llm.js';
@@ -188,7 +188,6 @@ function openParent() {
       ${field('Robot\'s name', `<input id="pRobot" value="${mem.robotName}">`)}
       ${field('Favourite colour', `<input id="pFav" value="${mem.favColor}">`)}
       ${field('It calls him', `<select id="pTitle">${['sir', 'boss', 'captain', 'chief', 'name'].map((t) => `<option value="${t}" ${s.title === t ? 'selected' : ''}>${t === 'name' ? 'Just his name' : t}</option>`).join('')}</select>`)}
-      ${field('Your town (for weather)', `<input id="pTown" placeholder="e.g. Ottawa" value="${s.town || ''}">`)}
     </div>
 
     <h3>Appearance</h3>
@@ -231,9 +230,9 @@ function openParent() {
     <label><input type="checkbox" id="pBrain" ${s.brain !== false ? 'checked' : ''}>Use the offline brain for open conversation (needs the brain installed in Termux)</label>
     <label><input type="checkbox" id="pHolo" ${s.holograms !== false ? 'checked' : ''}>Show holograms of what you're talking about (trucks, dinosaurs, rockets…)</label>
     <label><input type="checkbox" id="pGestures" ${s.gestures !== false ? 'checked' : ''}>React to hand signals (wave, thumbs up, high five)</label>
-    <label><input type="checkbox" id="pSounds" ${s.hearSounds !== false ? 'checked' : ''}>React to sounds (music, laughing, doorbell, sneezes…)</label>
+    <label><input type="checkbox" id="pSounds" ${s.hearSounds !== false ? 'checked' : ''}>React to sounds (music, laughing, sneezes…)</label>
     <label><input type="checkbox" id="pCaptions" ${s.captions !== false ? 'checked' : ''}>Show captions of what it says</label>
-    <label><input type="checkbox" id="pOffEars" ${s.offlineEars !== false ? 'checked' : ''}>Use offline speech recognition (off = use the phone's online speech service)</label>
+    <p class="hint">Hearing is always offline, on this phone. With the ears installed in Termux, it uses Whisper for accurate hearing.</p>
     <button class="ghost" id="pForget">Forget all faces</button>
 
     <h3>Test</h3>
@@ -263,7 +262,7 @@ function openParent() {
       `Body: ${B.body.connected ? 'connected (' + B.body.name + ')' : 'not connected'}   Distance: ${B.body.distance ?? '—'} cm   Tool: ${B.body.tool || '—'}   Turntable: ${TT.turntable.connected ? 'connected' : '—'}\n` +
       `Camera: ${vision.ready ? 'on' : 'off'}   Face models: ${vision.faceReady ? 'loaded' : 'loading…'} (${vision.fps} fps)   Face: ${vision.face ? (vision.face.name || 'someone') + ' / ' + vision.face.expression : 'none'}\n` +
       `Friendship: ${levelName()} (${Math.round(mem.life?.bond || 0)} pts)   Needs: ${Object.entries(mem.life?.needs || {}).map(([k, v]) => k + ' ' + v.toFixed(2)).join(', ')}\n` +
-      `Offline ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}   Brain: ${llm.ready ? 'online (' + (llm.model || 'local') + ')' : mem.settings.brain === false ? 'off' : 'not running' + (llm.lastError ? ' · ' + llm.lastError : '')}  Hands: ${perceive.hands}  Sounds: ${perceive.sounds}  Objects: ${perceive.objects}  Reading: ${perceive.reading}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
+      `Ears: ${ears.status}${ears.error ? ' (' + ears.error + ')' : ''}${whisper.ready ? ' + Whisper (' + (whisper.lastMs || '—') + ' ms)' : ' (basic: Whisper not running)'}   Brain: ${llm.ready ? 'online (' + (llm.model || 'local') + ')' : mem.settings.brain === false ? 'off' : 'not running' + (llm.lastError ? ' · ' + llm.lastError : '')}  Hands: ${perceive.hands}  Sounds: ${perceive.sounds}  Objects: ${perceive.objects}  Reading: ${perceive.reading}   Light: ${vision.brightness.toFixed(2)}  Motion: ${vision.motion.toFixed(3)}  Stats: ${JSON.stringify(mem.stats)}`;
   };
   upd();
   const iv = setInterval(upd, 1000);
@@ -274,7 +273,7 @@ function openParent() {
     mem.favColor = $('pFav').value.trim().toLowerCase();
     s.voiceStyle = $('pStyle').value;
     s.title = $('pTitle').value;
-    s.town = $('pTown').value.trim();
+
     s.voiceName = $('pVoice').value; pickVoice();
     s.volume = +$('pVol').value; setVolume(s.volume);
     s.voicePitch = +$('pPitch').value;
@@ -283,7 +282,7 @@ function openParent() {
     s.sleepAfterMin = Math.max(1, +$('pNap').value || 6);
     s.maxSpeed = +$('pSpeed').value; B.send({ c: 'speed', max: s.maxSpeed });
     vision.flipX = $('pFlip').checked; s.flipX = vision.flipX;
-    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.offlineEars = $('pOffEars').checked; s.turntableFlip = $('pTTFlip').checked; s.turntableReconnect = $('pTTRecon').checked;
+    s.autoCostume = $('pAutoCos').checked; s.wakeWord = $('pWake').checked; s.openEars = $('pOpenEars').checked; s.gestures = $('pGestures').checked; s.brain = $('pBrain').checked; s.holograms = $('pHolo').checked; s.hearSounds = $('pSounds').checked; s.captions = $('pCaptions').checked; s.turntableFlip = $('pTTFlip').checked; s.turntableReconnect = $('pTTRecon').checked;
     save();
   };
   $('parentCard').addEventListener('change', commit);

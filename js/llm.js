@@ -41,7 +41,8 @@ async function warmUp() {
   if (warmedFor === sys) return;
   try {
     await fetch(URL_ + '/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages: [{ role: 'system', content: sys }, { role: 'user', content: 'Hello.' }], max_tokens: 1, cache_prompt: true }) });
+      body: JSON.stringify({ messages: [{ role: 'system', content: sys }, { role: 'user', content: 'Hello.' }], max_tokens: 1, cache_prompt: true, id_slot: 0 }) });
+    import('./intent.js').then((m) => m.routeIntent('hello')).catch(() => {});   // warm the action-picker's slot too
     warmedFor = sys; llm.warm = true;
   } catch (e) {}
 }
@@ -112,7 +113,7 @@ export async function think(userText, { context = '', onSentence, maxWords = 45,
   };
   try {
     const r = await fetch(URL_ + '/v1/chat/completions', { method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messages, max_tokens: 90, temperature: 0.7, top_p: 0.9, stream: true, cache_prompt: true }) });
+      body: JSON.stringify({ messages, max_tokens: 90, temperature: 0.7, top_p: 0.9, stream: true, cache_prompt: true, id_slot: 0 }) });
     const rd = r.body.getReader(), dec = new TextDecoder();
     let raw = '';
     for (;;) {

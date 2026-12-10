@@ -165,7 +165,6 @@ export function startReactions() {
     if (name === 'laugh') react(20000, async () => { emote('laugh', 2500); SFX.happy(); });
     if (name === 'dog') react(30000, async () => { emote('curious', 2500); await speak(pick(['Was that a dog?', 'Canine detected.']), { react: true }); });
     if (name === 'cat') react(30000, async () => { emote('curious', 2000); await speak('Meow? Was that a cat?', { react: true }); });
-    if (name === 'door') react(20000, async () => { emote('surprised', 2000, 'exclaim'); await speak('Someone\'s at the door.', { react: true }); });
     if (name === 'crying') react(60000, async () => { emote('sad', 4000); await speak(`Is everyone alright? I'm here, ${addr()}.`, { react: true }); });
     if (name === 'whistle') react(20000, async () => { SFX.chirp(); emote('happy', 1500); });
     if (name === 'reversing') react(30000, async () => { emote('surprised', 2500, 'exclaim'); await speak(pick(['Reversing beeps! Is a truck backing up?', 'Beep, beep, beep. Garbage truck?']), { react: true }); });

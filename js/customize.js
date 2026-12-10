@@ -52,6 +52,8 @@ export function titleFrom(t) {
 // Does this sound like a request to change the robot? (No side effects.)
 export function detectCustomize(t) {
   const col = colourIn(t);
+  // Wearing something and he says "make it purple": he means the outfit, not the robot.
+  if (mem.costume?.id && / (make|turn|paint|colou?r|change) (it|that|this) /.test(t) && !/ (you|your|eyes|face) /.test(t)) return null;
   if (col && !has(t, 'my favourite', 'my favorite', 'favourite', 'favorite', 'what colour', 'what color', 'is it', 'i see', 'i like', 'i have')
       && (has(t, 'turn', 'change', 'make', 'be', 'go', 'switch', 'become') || has(t, 'your colour', 'your color', 'your eyes'))) return 'colour';
   if (has(t, 'normal colour', 'normal color', 'regular colour', 'regular color', 'colour back', 'color back')) return 'colour';
