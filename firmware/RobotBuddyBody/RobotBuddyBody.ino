@@ -126,13 +126,21 @@ void motorsBegin() {
   ledcAttach(PWM_RIGHT, 1000, 10);
   shiftDir(0);
 }
+// Small yellow gear motors won't start below roughly half power (they just hum),
+// so any non-zero speed starts at MIN_DUTY and scales up to full from there.
+const float MIN_DUTY = 0.55;
+int dutyFor(float v) {
+  float a = fabs(v);
+  if (a <= 0.02) return 0;
+  return (int)((MIN_DUTY + (1.0 - MIN_DUTY) * a) * 1023);
+}
 void motorsWrite(float l, float r) {
   uint8_t bits = 0;
   if (l > 0.02) bits |= L_FWD; else if (l < -0.02) bits |= L_BACK;
   if (r > 0.02) bits |= R_FWD; else if (r < -0.02) bits |= R_BACK;
   shiftDir(bits);
-  ledcWrite(PWM_LEFT, (int)(fabs(l) * 1023));
-  ledcWrite(PWM_RIGHT, (int)(fabs(r) * 1023));
+  ledcWrite(PWM_LEFT, dutyFor(l));
+  ledcWrite(PWM_RIGHT, dutyFor(r));
 }
 #else
 void sendMotor(uint8_t motor, bool leftSide, float power) {
