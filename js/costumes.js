@@ -51,102 +51,102 @@ const C = { red: [240, 45, 55], white: [235, 240, 255], green: [60, 210, 90], go
 
 // Each part: { s: shape, c: colour, main?: recolourable, fx?: 'flicker'|'twinkle'|'sway', w?: density weight }
 export const COSTUMES = {
-  santa: { name: 'Santa hat', words: ['santa', 'christmas hat', 'santa hat', 'father christmas'], line: ['Ho ho ho. Festive protocol engaged.', 'Santa hat fabricated. Ho ho ho.'], parts: [
+  santa: { name: 'Santa hat', words: ['santa', 'christmas hat', 'santa hat', 'father christmas'], line: ['Ho ho ho! Merry Christmas!', 'Santa hat! Ho ho ho, I\'m jolly!'], parts: [
     { s: poly([[-0.32, -0.2], [0.32, -0.2], [0.27, -0.26], [0.36, -0.29], [0.2, -0.355], [-0.04, -0.375], [-0.22, -0.33]]), c: C.red, main: true },
     { s: rect(-0.36, -0.235, 0.72, 0.055), c: C.white, w: 1.3 },
     { s: ell(0.39, -0.285, 0.045), c: C.white, w: 1.4 }] },
-  elf: { name: 'elf hat', words: ['elf', 'elves', "santa's helper"], line: ['Elf mode. Reporting for toy duty.', 'One elf hat, with bell. Jingle.'], parts: [
+  elf: { name: 'elf hat', words: ['elf', 'elves', "santa's helper"], line: ['I\'m an elf! Jingle jingle!', 'Elf hat! Let\'s make some toys!'], parts: [
     { s: poly([[-0.3, -0.2], [0.3, -0.2], [0.06, -0.38]]), c: C.green, main: true },
     { s: rect(-0.32, -0.235, 0.64, 0.045), c: C.red, w: 1.2 },
     { s: ell(0.06, -0.385, 0.028), c: C.gold, fx: 'twinkle', w: 1.5 },
     { s: poly([[-0.33, -0.04], [-0.35, 0.06], [-0.52, -0.14]]), c: C.skin },
     { s: poly(mirror([[-0.33, -0.04], [-0.35, 0.06], [-0.52, -0.14]])), c: C.skin }] },
-  reindeer: { name: 'reindeer antlers', words: ['reindeer', 'rudolph', 'antlers', 'antler'], line: ['Antlers deployed. Nose illuminated.', 'Rudolph mode. Very shiny nose.'], parts: [
+  reindeer: { name: 'reindeer antlers', words: ['reindeer', 'rudolph', 'antlers', 'antler'], line: ['Antlers! I\'m a reindeer! Look at my shiny nose!', 'Rudolph Lumi, reporting for sleigh duty!'], parts: [
     ...[1, -1].flatMap((m) => [
       { s: line([[m * 0.14, -0.17], [m * 0.21, -0.29], [m * 0.3, -0.36]], 0.03), c: C.brown, main: true },
       { s: line([[m * 0.21, -0.29], [m * 0.13, -0.37]], 0.026), c: C.brown, main: true },
       { s: line([[m * 0.26, -0.33], [m * 0.37, -0.3]], 0.026), c: C.brown, main: true }]),
     { s: ell(0, 0.13, 0.045), c: C.red, fx: 'twinkle', w: 1.6 }] },
-  snowman: { name: 'snowman outfit', words: ['snowman', 'frosty', 'top hat', 'snow man'], line: ['Snowman configuration. Slightly chilly.', 'Top hat, carrot, scarf. Very dapper.'], parts: [
+  snowman: { name: 'snowman outfit', words: ['snowman', 'frosty', 'top hat', 'snow man'], line: ['Brrr! I\'m a snowman!', 'Top hat and a carrot nose! Do you like it?'], parts: [
     { s: rect(-0.15, -0.37, 0.3, 0.16), c: C.black, main: true },
     { s: rect(-0.26, -0.215, 0.52, 0.03), c: C.black, main: true },
     { s: rect(-0.15, -0.25, 0.3, 0.03), c: C.red },
     { s: poly([[0, 0.07], [0, 0.125], [0.15, 0.1]]), c: C.orange, w: 1.4 },
     { s: rect(-0.3, 0.31, 0.6, 0.045), c: C.red },
     { s: rect(0.14, 0.31, 0.06, 0.13), c: C.red, fx: 'sway' }] },
-  pumpkin: { name: "jack-o'-lantern", words: ['pumpkin', 'jack o lantern', 'jack-o-lantern', 'jackolantern', 'halloween'], eyes: { shape: 'tri', tint: [255, 190, 50] }, line: ["Jack-o'-lantern mode. Spooky, but friendly.", 'Pumpkin face activated. Boo.'], parts: [
+  pumpkin: { name: "jack-o'-lantern", words: ['pumpkin', 'jack o lantern', 'jack-o-lantern', 'jackolantern', 'halloween'], eyes: { shape: 'tri', tint: [255, 190, 50] }, line: ['Boo! Hehe, a friendly pumpkin!', 'I\'m a jack-o\'-lantern! Trick or treat!'], parts: [
     { s: ring(0, 0.03, 0.5, 0.36, 0.016), c: C.orange, main: true },
     { s: ring(0, 0.03, 0.28, 0.355, 0.012), c: C.orange, main: true, w: 0.8 },
     { s: ring(0, 0.03, 0.08, 0.35, 0.012), c: C.orange, main: true, w: 0.6 },
     { s: poly([[-0.03, -0.33], [0.04, -0.33], [0.07, -0.42], [0.02, -0.42]]), c: C.green, w: 1.3 },
     { s: poly([[-0.24, 0.15], [-0.15, 0.19], [-0.08, 0.15], [0, 0.19], [0.08, 0.15], [0.15, 0.19], [0.24, 0.15], [0.17, 0.25], [-0.17, 0.25]]), c: [255, 190, 50], fx: 'flicker' }] },
-  witch: { name: 'witch hat', words: ['witch', 'wizard hat witch'], line: ['Witch hat on. No actual spells. Probably.', 'Hat of mystery: equipped.'], parts: [
+  witch: { name: 'witch hat', words: ['witch', 'wizard hat witch'], line: ['Abracadabra! Hehe, I\'m a witch!', 'A witch hat! Where\'s my broom?'], parts: [
     { s: ell(0, -0.205, 0.4, 0.035), c: C.purple, main: true },
     { s: poly([[-0.17, -0.2], [0.17, -0.2], [0.06, -0.33], [0.18, -0.4], [0.0, -0.34]]), c: C.purple, main: true },
     { s: rect(-0.16, -0.245, 0.32, 0.03), c: C.green }] },
-  superhero: { name: 'superhero mask', words: ['superhero', 'super hero', 'hero', 'mask', 'cape'], line: ['Hero mode online. Justice, and also snacks.', 'Mask on. Cape deployed. Secret identity: secure.'], parts: [
+  superhero: { name: 'superhero mask', words: ['superhero', 'super hero', 'hero', 'mask', 'cape'], line: ['Super Lumi to the rescue!', 'Mask on! I\'m a superhero! Whoosh!'], parts: [
     { s: minus(poly([[-0.37, -0.1], [0.37, -0.1], [0.37, 0.06], [0.05, 0.1], [0, 0.07], [-0.05, 0.1], [-0.37, 0.06]]), ell(-0.19, 0, 0.12, 0.15), ell(0.19, 0, 0.12, 0.15)), c: C.red, main: true },
     { s: poly([[0.37, -0.06], [0.52, -0.02], [0.47, 0.05], [0.37, 0.02]]), c: C.red, main: true, fx: 'sway' },
     { s: poly([[0.02, 0.29], [-0.06, 0.37], [0, 0.37], [-0.03, 0.45], [0.07, 0.35], [0.01, 0.35], [0.05, 0.29]]), c: C.gold, w: 1.4 },
     { s: poly([[-0.36, 0.17], [-0.3, 0.2], [-0.4, 0.45], [-0.55, 0.45]]), c: C.red, main: true, fx: 'sway', w: 0.8 },
     { s: poly(mirror([[-0.36, 0.17], [-0.3, 0.2], [-0.4, 0.45], [-0.55, 0.45]])), c: C.red, main: true, fx: 'sway', w: 0.8 }] },
-  pirate: { name: 'pirate hat', words: ['pirate', 'eye patch', 'eyepatch', 'captain hook', 'arr'], eyes: { shutR: true }, line: ['Arr. Pirate protocol engaged.', 'Eye patch on. Arr, matey.'], parts: [
+  pirate: { name: 'pirate hat', words: ['pirate', 'eye patch', 'eyepatch', 'captain hook', 'arr'], eyes: { shutR: true }, line: ['Arr, matey! I\'m a pirate!', 'Eye patch on! Arr! Where\'s the treasure?'], parts: [
     { s: poly([[-0.36, -0.2], [0.36, -0.2], [0.3, -0.28], [0.15, -0.33], [0, -0.36], [-0.15, -0.33], [-0.3, -0.28]]), c: C.black, main: true },
     { s: ell(0, -0.28, 0.03), c: C.white, w: 1.5 },
     { s: line([[-0.05, -0.235], [0.05, -0.215]], 0.012), c: C.white }, { s: line([[0.05, -0.235], [-0.05, -0.215]], 0.012), c: C.white },
     { s: ell(0.19, 0, 0.09, 0.08), c: [90, 90, 105] },
     { s: line([[0.11, -0.05], [-0.37, -0.16]], 0.012), c: [90, 90, 105] }] },
-  crown: { name: 'crown', words: ['crown', 'king', 'queen', 'prince', 'princess', 'royal'], line: ['Crown on. Your majesty. Or should I say mine.', 'Royal mode. I shall rule kindly.'], parts: [
+  crown: { name: 'crown', words: ['crown', 'king', 'queen', 'prince', 'princess', 'royal'], line: ['A crown! I\'m the king of the phone!', 'Ooh, fancy! Bow down, hehe.'], parts: [
     { s: poly([[-0.24, -0.18], [0.24, -0.18], [0.26, -0.34], [0.14, -0.25], [0, -0.37], [-0.14, -0.25], [-0.26, -0.34]]), c: C.gold, main: true },
     { s: ell(0, -0.22, 0.025), c: C.red, fx: 'twinkle', w: 2 }, { s: ell(-0.14, -0.21, 0.02), c: C.blue, fx: 'twinkle', w: 2 }, { s: ell(0.14, -0.21, 0.02), c: C.green, fx: 'twinkle', w: 2 }] },
-  party: { name: 'party hat', words: ['party hat', 'birthday hat', 'party', 'new year', 'new years', 'birthday'], line: ['Party hat. Celebration protocol engaged.', 'Party mode. Confetti not included.'], parts: [
+  party: { name: 'party hat', words: ['party hat', 'birthday hat', 'party', 'new year', 'new years', 'birthday'], line: ['Party hat! Woohoo!', 'It\'s a party! Yay!'], parts: [
     { s: poly([[-0.14, -0.19], [0.14, -0.19], [0.02, -0.41]]), c: [255, 80, 200], main: true },
     { s: ell(-0.04, -0.24, 0.02), c: C.yellow, w: 2 }, { s: ell(0.05, -0.29, 0.02), c: C.blue, w: 2 }, { s: ell(0.0, -0.34, 0.017), c: C.green, w: 2 },
     { s: ell(0.02, -0.415, 0.032), c: C.yellow, fx: 'twinkle', w: 1.5 },
     ...[[-0.36, -0.3], [0.33, -0.33], [-0.42, 0.1], [0.44, 0.05], [-0.3, 0.3], [0.32, 0.32]].map(([x, y], i) => ({ s: star(x, y, 0.025), c: [C.yellow, C.pink, C.blue, C.green, C.orange, C.purple][i], fx: 'twinkle', w: 1.5 }))] },
-  wizard: { name: 'wizard hat', words: ['wizard', 'magician', 'merlin', 'magic hat'], line: ['Wizard hat. My spells are mostly maths.', 'Wizard mode. Abracadabra, give or take.'], parts: [
+  wizard: { name: 'wizard hat', words: ['wizard', 'magician', 'merlin', 'magic hat'], line: ['Wizard hat! I\'m a magic wizard!', 'Alakazam! Hehe, magic!'], parts: [
     { s: ell(0, -0.205, 0.34, 0.03), c: C.blue, main: true },
     { s: poly([[-0.26, -0.2], [0.26, -0.2], [0.08, -0.42]]), c: C.blue, main: true },
     { s: star(-0.06, -0.27, 0.035), c: C.gold, fx: 'twinkle', w: 2 }, { s: star(0.09, -0.32, 0.025), c: C.gold, fx: 'twinkle', w: 2 }, { s: star(0.02, -0.235, 0.02), c: C.white, fx: 'twinkle', w: 2 }] },
-  astronaut: { name: 'space helmet', words: ['astronaut', 'space helmet', 'spaceman', 'space man', 'rocket'], line: ['Helmet sealed. Oxygen nominal. Ready for launch.', 'Astronaut mode. Next stop, the Moon.'], parts: [
+  astronaut: { name: 'space helmet', words: ['astronaut', 'space helmet', 'spaceman', 'space man', 'rocket'], line: ['Space helmet! I\'m going home to space! Just kidding.', 'Astronaut Lumi! Three, two, one, blast off!'], parts: [
     { s: ring(0, 0.02, 0.52, 0.42, 0.028), c: C.white, main: true },
     { s: ring(0, 0.02, 0.46, 0.36, 0.008), c: [140, 200, 255], w: 0.7 },
     { s: line([[0.33, -0.31], [0.4, -0.43]], 0.012), c: C.grey }, { s: ell(0.4, -0.44, 0.022), c: C.red, fx: 'twinkle', w: 1.5 }] },
-  hardhat: { name: 'hard hat', words: ['hard hat', 'hardhat', 'construction', 'builder', 'digger', 'worker'], line: ['Hard hat on. Site safety first.', 'Construction mode. Let\'s build something.'], parts: [
+  hardhat: { name: 'hard hat', words: ['hard hat', 'hardhat', 'construction', 'builder', 'digger', 'worker'], line: ['Hard hat! Let\'s build something!', 'Construction time! Safety first!'], parts: [
     { s: minus(ell(0, -0.2, 0.3, 0.17), rect(-1, -0.2, 2, 1)), c: C.yellow, main: true },
     { s: rect(-0.38, -0.22, 0.76, 0.035), c: C.yellow, main: true },
     { s: rect(-0.025, -0.37, 0.05, 0.15), c: [255, 160, 20] }] },
-  trashcrew: { name: 'garbage crew gear', words: ['garbage', 'trash', 'garbage truck', 'garbage man', 'recycling', 'sanitation', 'dump truck'], line: ['Garbage crew gear on. Ready for the route.', 'Sanitation engineer, reporting. Bins first.'], parts: [
+  trashcrew: { name: 'garbage crew gear', words: ['garbage', 'trash', 'garbage truck', 'garbage man', 'recycling', 'sanitation', 'dump truck'], line: ['Garbage crew gear! Ready for the garbage truck!', 'Bins, bins, bins! Let\'s go!'], parts: [
     { s: minus(ell(0, -0.2, 0.28, 0.15), rect(-1, -0.2, 2, 1)), c: C.orange, main: true },
     { s: rect(-0.02, -0.22, 0.4, 0.03), c: C.orange, main: true },
     { s: rect(-0.3, 0.33, 0.6, 0.025), c: [200, 255, 60], w: 1.2 }, { s: rect(-0.3, 0.38, 0.6, 0.025), c: C.grey, w: 1.2 }] },
-  firefighter: { name: 'fire helmet', words: ['firefighter', 'fire fighter', 'fireman', 'fire helmet', 'fire truck', 'firetruck'], line: ['Fire helmet on. Ready to roll.', 'Firefighter mode. Hoses at the ready.'], parts: [
+  firefighter: { name: 'fire helmet', words: ['firefighter', 'fire fighter', 'fireman', 'fire helmet', 'fire truck', 'firetruck'], line: ['Fire helmet! Weee-ooo, weee-ooo!', 'Firefighter Lumi, ready to help!'], parts: [
     { s: minus(ell(0, -0.2, 0.3, 0.17), rect(-1, -0.2, 2, 1)), c: C.red, main: true },
     { s: poly([[-0.4, -0.22], [0.36, -0.22], [0.42, -0.18], [-0.44, -0.18]]), c: C.red, main: true },
     { s: ell(0, -0.27, 0.05, 0.06), c: C.gold, w: 1.5 }] },
-  chef: { name: 'chef hat', words: ['chef', 'cook', 'baker', 'chef hat'], line: ['Chef hat on. Today\'s special: circuits.', 'Chef mode. Bon appetit.'], parts: [
+  chef: { name: 'chef hat', words: ['chef', 'cook', 'baker', 'chef hat'], line: ['Chef hat! What should we cook?', 'I\'m a chef! Pizza time!'], parts: [
     { s: ell(-0.12, -0.32, 0.09), c: C.white, main: true }, { s: ell(0, -0.35, 0.1), c: C.white, main: true }, { s: ell(0.12, -0.32, 0.09), c: C.white, main: true },
     { s: rect(-0.17, -0.27, 0.34, 0.07), c: C.white, main: true }] },
-  cowboy: { name: 'cowboy hat', words: ['cowboy', 'cowgirl', 'sheriff', 'yeehaw'], line: ['Howdy, partner. Cowboy mode.', 'Cowboy hat on. Yeehaw, quietly.'], parts: [
+  cowboy: { name: 'cowboy hat', words: ['cowboy', 'cowgirl', 'sheriff', 'yeehaw'], line: ['Howdy, partner! Yeehaw!', 'Cowboy hat! Giddy up!'], parts: [
     { s: ell(0, -0.205, 0.44, 0.045), c: C.brown, main: true },
     { s: poly([[-0.18, -0.2], [0.18, -0.2], [0.16, -0.34], [0.06, -0.31], [0, -0.33], [-0.06, -0.31], [-0.16, -0.34]]), c: C.brown, main: true },
     { s: rect(-0.18, -0.245, 0.36, 0.025), c: C.black }] },
-  bunny: { name: 'bunny ears', words: ['bunny', 'rabbit', 'easter'], line: ['Bunny ears. Hop protocol engaged.', 'Ears up. I can hear carrots now.'], parts: [
+  bunny: { name: 'bunny ears', words: ['bunny', 'rabbit', 'easter'], line: ['Bunny ears! Hop hop hop!', 'I\'m a bunny! Where are the carrots?'], parts: [
     { s: ell(-0.13, -0.33, 0.055, 0.14), c: C.white, main: true }, { s: ell(0.13, -0.33, 0.055, 0.14), c: C.white, main: true },
     { s: ell(-0.13, -0.33, 0.025, 0.09), c: C.pink, w: 1.3 }, { s: ell(0.13, -0.33, 0.025, 0.09), c: C.pink, w: 1.3 }] },
-  leprechaun: { name: 'leprechaun hat', words: ['leprechaun', 'st patrick', 'saint patrick', 'shamrock'], line: ['Leprechaun hat. I\'ve hidden the gold. Somewhere.', 'Lucky hat on.'], parts: [
+  leprechaun: { name: 'leprechaun hat', words: ['leprechaun', 'st patrick', 'saint patrick', 'shamrock'], line: ['A leprechaun hat! I hid the gold! Hehe.', 'Lucky hat! Top of the morning!'], parts: [
     { s: rect(-0.15, -0.37, 0.3, 0.16), c: C.green, main: true }, { s: rect(-0.26, -0.215, 0.52, 0.03), c: C.green, main: true },
     { s: rect(-0.15, -0.25, 0.3, 0.035), c: C.black }, { s: minus(rect(-0.04, -0.255, 0.08, 0.045), rect(-0.02, -0.245, 0.04, 0.025)), c: C.gold, w: 2 }] },
-  valentine: { name: 'heart headband', words: ['valentine', 'valentines', 'hearts', 'heart headband'], line: ['Heart headband. Maximum friendliness.', 'Love bug mode.'], parts: [
+  valentine: { name: 'heart headband', words: ['valentine', 'valentines', 'hearts', 'heart headband'], line: ['Heart headband! I love you!', 'Hearts! Hug time!'], parts: [
     { s: ring(0, 0.02, 0.4, 0.27, 0.014), c: C.pink, w: 0.5 },
     { s: heart(-0.15, -0.33, 0.06), c: C.pink, main: true }, { s: heart(0.15, -0.33, 0.06), c: C.red, main: true }] },
-  canada: { name: 'maple leaf', words: ['canada', 'maple leaf', 'canada day', 'canadian'], line: ['Happy Canada Day, eh.', 'Maple leaf on. Very polite mode.'], parts: [
+  canada: { name: 'maple leaf', words: ['canada', 'maple leaf', 'canada day', 'canadian'], line: ['Maple leaf! Happy Canada Day!', 'Go Canada! Woohoo!'], parts: [
     { s: poly([[0, -0.42], [0.03, -0.36], [0.07, -0.37], [0.06, -0.32], [0.12, -0.35], [0.11, -0.31], [0.15, -0.3], [0.09, -0.26], [0.1, -0.23], [0.02, -0.25], [0.015, -0.2], [-0.015, -0.2], [-0.02, -0.25], [-0.1, -0.23], [-0.09, -0.26], [-0.15, -0.3], [-0.11, -0.31], [-0.12, -0.35], [-0.06, -0.32], [-0.07, -0.37], [-0.03, -0.36]]), c: C.red, main: true, w: 1.4 }] },
-  shades: { name: 'sunglasses', words: ['sunglasses', 'shades', 'glasses'], eyes: { dim: 0.55 }, line: ['Shades on. Maximum cool.', 'Cool mode. Very cool. Extremely.'], parts: [
+  shades: { name: 'sunglasses', words: ['sunglasses', 'shades', 'glasses'], eyes: { dim: 0.55 }, line: ['Sunglasses! I\'m so cool.', 'Shades on. Hehe, I\'m cool now.'], parts: [
     { s: ring(-0.19, 0, 0.14, 0.12, 0.022), c: [255, 90, 200], main: true }, { s: ring(0.19, 0, 0.14, 0.12, 0.022), c: [255, 90, 200], main: true },
     { s: line([[-0.06, -0.03], [0.06, -0.03]], 0.02), c: [255, 90, 200], main: true },
     { s: line([[-0.33, -0.02], [-0.42, -0.05]], 0.02), c: [255, 90, 200] }, { s: line([[0.33, -0.02], [0.42, -0.05]], 0.02), c: [255, 90, 200] }] },
-  dino: { name: 'dinosaur spikes', words: ['dinosaur', 'dino', 't rex', 'trex', 'stegosaurus', 'dragon'], line: ['Dinosaur mode. Rawr. Politely.', 'Spikes on. Prehistoric protocol.'], parts: [
+  dino: { name: 'dinosaur spikes', words: ['dinosaur', 'dino', 't rex', 'trex', 'stegosaurus', 'dragon'], line: ['Dinosaur spikes! RAWR!', 'I\'m a dinosaur! Stomp stomp!'], parts: [
     ...[-0.32, -0.19, -0.06, 0.07, 0.2, 0.33].map((x, i) => ({ s: poly([[x - 0.065, -0.2], [x + 0.065, -0.2], [x, -0.33 + Math.abs(i - 2.5) * 0.02]]), c: C.green, main: true }))] },
 };
 
@@ -247,23 +247,23 @@ export async function tryCostume(t, { speak, emote }) {
   const what = detectCostume(t);
   if (!what) return null;
   if (what === 'off') {
-    if (!wearing()) { await speak("I'm not wearing anything at the moment. Just my natural good looks."); return true; }
-    const was = costumeName(); wear(null); SFX.whoosh?.(); hud('Wardrobe: cleared'); emote('neutral', 1200);
-    await speak(pick([`${cap(was)} off. Back to factory settings.`, 'Costume removed. Just me again.', 'Done. Plain face mode.'])); return true;
+    if (!wearing()) { await speak("I'm not wearing anything! Just my glow."); return true; }
+    const was = costumeName(); wear(null); SFX.whoosh?.();  emote('neutral', 1200);
+    await speak(pick([`${cap(was)} off! Just me again.`, 'Ta-da! Plain old me.', 'Costume off!'])); return true;
   }
   if (what === 'list') {
     const cur = wearing();
     const some = Object.keys(COSTUMES).sort(() => Math.random() - 0.5).slice(0, 5).map((k) => COSTUMES[k].name).join(', ');
-    await speak(`${cur ? `I'm wearing my ${costumeName()}. ` : ''}My wardrobe has ${Object.keys(COSTUMES).length} outfits. For example: ${some}. Just tell me what to be.`); return true;
+    await speak(`${cur ? `I'm wearing my ${costumeName()}! ` : ''}I have ${Object.keys(COSTUMES).length} costumes! Like ${some}. What should I be?`); return true;
   }
   if (what === 'recolour') {
     const col = colourIn(t); wear(wearing(), col); hud(`Wardrobe: ${col} ${costumeName()}`); emote('happy', 1500);
-    await speak(pick([`A ${col} ${costumeName()}. Very stylish.`, `Recoloured. ${cap(col)} suits me.`])); return true;
+    await speak(pick([`A ${col} ${costumeName()}! Ooh, fancy!`, `${cap(col)}! Do I look good?`])); return true;
   }
   let id = what.slice(5);
   if (id === 'random') { const ids = Object.keys(COSTUMES).filter((k) => k !== wearing()); id = ids[Math.floor(Math.random() * ids.length)]; }
   const col = colourIn(t);
-  hud(`Fabricating: ${COSTUMES[id].name}…`, 1600);
+  hud(`✨ ${COSTUMES[id].name}`, 1600);
   emote('focused', 0);
   await sleep(500);
   wear(id, col);

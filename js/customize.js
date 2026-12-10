@@ -74,7 +74,7 @@ export async function tryCustomize(t) {
     emote('focused', 800);
     await applyColour(col);
     emote('happy', 2200);
-    await speak(col === 'rainbow' ? 'Rainbow mode, engaged. Rather festive, I must say.' : `${col.charAt(0).toUpperCase() + col.slice(1)}. How's this, ${addr()}?`);
+    await speak(col === 'rainbow' ? 'Rainbow mode! Wheee, all the colours!' : `${col.charAt(0).toUpperCase() + col.slice(1)}! How do I look, ${addr()}?`);
     return false;
   }
   if (has(t, 'normal colour', 'normal color', 'regular colour', 'regular color', 'colour back', 'color back')) {
@@ -91,7 +91,7 @@ export async function tryCustomize(t) {
     mem.settings.eyeSize = next; save(); face.setEyeSize(next);
     hud(`Eye size: ${Math.round(next * 100)}%`);
     emote(next > cur ? 'surprised' : 'focused', 1500);
-    await speak(next === cur ? (next >= 1.3 ? 'That\'s as big as they go, I\'m afraid.' : 'That\'s as small as they go.') : next > cur ? 'Bigger eyes. Excellent for spotting things.' : 'Smaller eyes. Very sleek.');
+    await speak(next === cur ? (next >= 1.3 ? 'My eyes can\'t get any bigger! Hehe.' : 'That\'s as small as they go.') : next > cur ? 'Big eyes! Now I can see EVERYTHING.' : 'Smaller eyes. Very sleek.');
     return false;
   }
   // --- Rename the robot: "your name is Sparky", "I'll call you Bolt", "change your name to Max"
@@ -114,7 +114,7 @@ export async function tryCustomize(t) {
     if (title) {
       mem.settings.title = title; save();
       emote('happy', 2000);
-      await speak(title === 'name' ? `Very good. ${kidName()} it is.` : `Very good, ${title}.`);
+      await speak(title === 'name' ? `Okay, ${kidName()}!` : `Okay, ${title}! Hehe.`);
       return false;
     }
   }

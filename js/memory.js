@@ -11,7 +11,7 @@ const DEFAULTS = {
     voicePitch: 1.0,
     voiceRate: 1.0,
     voiceName: '',    // chosen text-to-speech voice ('' = best British voice available)
-    title: 'sir',     // what the robot calls him: sir / boss / captain / chief / name
+    title: 'name',    // what Lumi calls him: his name, or a nickname (buddy / captain / partner ...)
     town: '',         // for weather
     camera: true,
     mic: true,
@@ -52,7 +52,7 @@ if ((mem.personaVersion || 1) < 2) {
   mem.settings.voicePitch = 1.0;
   mem.settings.voiceRate = 1.0;
   mem.settings.voiceStyle = 'words';
-  mem.settings.title = mem.settings.title || 'sir';
+  if (!mem.settings.title || mem.settings.title === 'sir') mem.settings.title = 'name';
   mem.personaVersion = 2;
   try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
 }

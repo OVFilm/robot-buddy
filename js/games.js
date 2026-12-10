@@ -94,14 +94,14 @@ async function freezeDance(stopped) {
     if (moved > 4) {
       caught++;
       emote('laugh', 1500); SFX.giggle();
-      await speak(pick(['Movement detected. I saw that.', 'A wiggle! Caught on camera.', 'Motion sensors say you moved.']));
+      await speak(pick(['I saw that! You moved!', 'A wiggle! Hehe, caught you!', 'Gotcha! You moved!']));
     } else {
       emote('surprised', 1500); beep('excited', 4);
-      await speak(pick(['Zero movement. Remarkable.', 'Perfectly still. Statue-grade.', 'Not a single pixel moved. Impressive.']));
+      await speak(pick(['Wow, you\'re a statue!', 'So still! Amazing!', 'Not even a wiggle! Wow!']));
     }
   }
   emote('proud', 2500);
-  await speak('Excellent dancing, if I may say so.');
+  await speak('Great dancing! You\'ve got moves!');
 }
 
 // ---------- Colour game ----------
@@ -165,7 +165,7 @@ async function guard(stopped) {
       emote('angry', 2500, 'exclaim');
       SFX.scared();
       B.drive(0.5, 0.5, 250);
-      await speak(pick(['Intruder alert. Movement in the protected zone.', 'Halt. Please identify yourself.', 'Those belong to my engineer. Hands off.']));
+      await speak(pick(['Hey! I see you! Those are Kaleb\'s!', 'Stop right there! Who goes there?', 'Hands off! Those belong to my best friend!']));
       await sleep(3000);
       face.set('focused');
     }

@@ -17,14 +17,14 @@ const icon = (id) => ({ base: { kind: 'icon', id }, atts: [] });
 const model = (id) => ({ base: { kind: 'model', id }, atts: [] });
 export const ROUTINES = {
   brush: { name: 'Teeth', words: ['brush my teeth', 'brush teeth', 'brushing teeth', 'brushing my teeth', 'tooth brushing', 'toothbrush', 'teeth timer', 'brush timer', 'time to brush'],
-    intro: 'Tooth cleaning protocol. Two minutes. I\'ll tell you where to brush. Toothbrush ready?',
+    intro: 'Tooth brushing time! Two minutes. I\'ll tell you where to brush. Got your toothbrush?',
     steps: [
       { s: 30, label: 'TOP · LEFT', say: 'Start with the top teeth on the left. Little circles.', holo: icon('dental') },
       { s: 30, label: 'TOP · RIGHT', say: 'Now the top teeth on the right.', holo: icon('dental') },
       { s: 30, label: 'BOTTOM · LEFT', say: 'Bottom teeth, left side. Don\'t forget the backs.', holo: icon('dental') },
       { s: 30, label: 'BOTTOM · RIGHT', say: 'Last zone. Bottom right.', holo: icon('dental') },
     ],
-    cheers: ['Excellent technique.', 'Plaque levels dropping.', 'Keep going, nearly there.', 'Very thorough.'],
+    cheers: ['Great brushing!', 'Sparkly teeth!', 'Keep going, almost done!', 'Scrub scrub scrub!'],
     done: 'Two minutes, complete. Teeth gleaming. Spit, rinse, and give me a smile.' },
   hands: { name: 'Hands', words: ['wash my hands', 'wash hands', 'washing hands', 'hand washing', 'handwashing'],
     intro: 'Hand washing sequence. Twenty seconds of scrubbing.',
@@ -44,11 +44,11 @@ export const ROUTINES = {
       { label: 'SOCKS', say: 'Socks. Both feet, please.', holo: icon('sock') },
       { label: 'SHOES', say: 'Shoes on.', holo: icon('shoe') },
     ],
-    done: 'Fully suited up. Looking sharp, sir.' },
+    done: 'All dressed! You look awesome!' },
   tidy: { name: 'Clean-up', words: ['clean up', 'cleanup', 'tidy up', 'clean my room', 'tidy my room', 'clean up time', 'pick up my toys', 'put my toys away'],
     intro: 'Clean-up operation. Five minutes on the clock. The garbage truck and I will supervise. Go!',
     steps: [{ s: 300, label: 'CLEAN-UP', say: '', holo: model('garbageTruck') }],
-    cheers: ['Excellent collection rate.', 'Debris levels falling.', 'You\'re faster than a garbage truck.', 'Toys secured. Keep going.', 'Outstanding work, chief engineer.'],
+    cheers: ['Wow, so fast!', 'The floor is getting so clean!', 'You\'re faster than a garbage truck!', 'Keep going! You\'re doing great!', 'Super cleaner!'],
     done: 'Clean-up complete. Room status: spotless. Well, nearly.' },
   bedtime: { name: 'Bedtime', words: ['bedtime routine', 'get ready for bed', 'bedtime checklist', 'ready for bed'],
     intro: 'Bedtime checklist. Say "done" after each one.', untimed: 120,
@@ -59,7 +59,7 @@ export const ROUTINES = {
       { label: 'STORY', say: 'Pick a book for your story.', holo: icon('book') },
       { label: 'LIGHTS OUT', say: 'Into bed. I\'ll keep watch.', holo: icon('moon-stars') },
     ],
-    done: 'Bedtime checklist complete. Goodnight, sir.' },
+    done: 'All ready for bed! Goodnight!' },
 };
 
 // ---------- on screen ----------

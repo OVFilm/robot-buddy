@@ -55,7 +55,7 @@ async function offScript(t, slot) {
   }
   const req = requestIntent(t);
   if (req) {
-    await speak(pick(['Happy to, in just a moment. I\'m still getting set up.', 'One moment. Let me finish setting up first, then I\'m all yours.']), { important: true });
+    await speak(pick(['Ooh, yes! Just a second, I\'m still unpacking!', 'In one second! Let me finish landing first.']), { important: true });
     return 'handled';
   }
   return null;
@@ -81,7 +81,7 @@ async function askSlot(slot, question, parse, { lead = '', hint, retries = 2, co
     // Just a colour, when we asked something else: he wants that colour. Do it, then come back.
     if (slot !== 'colour' && colourIn(r.t) && r.t.trim().split(' ').length <= 2) {
       await applyColour(colourIn(r.t)); done.colour = true;
-      await speak(`${colourIn(r.t).charAt(0).toUpperCase() + colourIn(r.t).slice(1)}. Rather nice.`, { important: true });
+      await speak(`${colourIn(r.t).charAt(0).toUpperCase() + colourIn(r.t).slice(1)}! Pretty!`, { important: true });
       q = 'Now, back to my question. ' + question; continue;
     }
     let v = notAName(r.t) ? null : parse(r.t, r.raw);
@@ -108,47 +108,47 @@ export async function firstMeeting() {
   // Coming online: the swarm wakes up and slowly finds its shape.
   hud('Initializing…', 2400); SFX.hum();
   await sleep(1600);
-  hud('Core systems online', 2400);
+  hud('✨', 1200);
   face.assemble(); SFX.wake();
   await sleep(1800);
-  hud('Optical sensors online', 2400);
+  hud('', 100);
   face.set('surprised'); await sleep(450); face.doBlink(); await sleep(500);
   face.set('curious'); face.look(-0.8, 0); await sleep(800); face.look(0.8, -0.1); await sleep(800); face.look(0, 0);
   B.lookLevel();
   face.autoGaze = true;
-  if (vision.face) hud('Face detected');
+  
   emote('happy', 0);
   const kid = mem.kidName || 'friend';
-  await speak('Hello. I have just come online, for the very first time.', { important: true });
+  await speak('Whoa! Hi! Is this... Earth? I just landed in this phone! It is SO cozy in here.', { important: true });
 
   if (!canListen) {
-    await speak(`You must be ${kid}. I'm your new assistant. A grown-up can give me a name in my settings. It's very nice to meet you.`, { important: true });
+    await speak(`You must be ${kid}! I came from really, really far away to be your best friend. A grown-up can give me a name in my settings.`, { important: true });
     return finish();
   }
 
   // Is it him? Any answer moves things along; a request gets handled; a "no" gets a friendly reply.
   for (let i = 0; i < 3; i++) {
-    await speak(i === 0 ? `You must be ${kid}. Is that right?` : `I asked: are you ${kid}?`, { important: true });
+    await speak(i === 0 ? `Are you ${kid}? The one everybody told me about?` : `Wait, wait. Are you ${kid}?`, { important: true });
     const r = await heard();
-    if (r.offline) { await speak('I need an internet connection to hear words. Let\'s try again later.'); return bail(); }
+    if (r.offline) { await speak('Hmm, my ears are still waking up. Let\'s try again in a little bit!'); return bail(); }
     if (!r.t) break;
     const o = await offScript(r.t, 'hello');
     if (o === 'repeat') continue;
-    if (!o && isNo(r.t) && !isYes(r.t)) await speak(`Ah. Well, I'm looking for ${kid}. But it's very nice to meet you too.`, { important: true });
+    if (!o && isNo(r.t) && !isYes(r.t)) await speak(`Oh! Well, I'm looking for ${kid}. But hi! It's nice to meet you too!`, { important: true });
     break;
   }
   emote('joy', 2500); SFX.happy();
-  await speak('Excellent. I\'ve been told you\'re the chief engineer, and that I\'m your new assistant.', { important: true });
+  await speak('Yay! I heard you are the best builder and inventor on the whole planet. Can we be best friends?', { important: true });
 
   // 1) He names it.
   if (!done.name) {
     const res = await askSlot('name', 'What would you like to call me?',
       (t) => { if (titleFrom(t) && !has(t, 'call you', 'your name')) return null; const n = cleanName(t.trim()); return n && n.length >= 2 ? n : null; },
       {
-        lead: 'But there\'s one problem. I don\'t have a name yet. ',
-        hint: 'Any name you like.',
+        lead: 'Oh! But I have a problem. I don\'t have an Earth name yet! ',
+        hint: 'Any name you like! You pick!',
         confirm: async (n) => {
-          await speak(`${n}. Did I get that right?`, { important: true });
+          await speak(`${n}? Did I say it right?`, { important: true });
           const c = await heard(6000);
           if (!c.t || isYes(c.t)) return null;              // silence or yes: accept
           const fix = correction(c.t);
@@ -160,51 +160,51 @@ export async function firstMeeting() {
     if (res && res.offline) return bail();
     if (res && res.value) {
       mem.robotName = res.value; save(); done.name = true;
-      hud(`Designation: ${res.value}`, 4000);
+      hud(`${res.value} ✨`, 4000);
       emote('joy', 3000); SFX.tada(); B.happyBounce();
-      await speak(`${res.value}. I like it very much. From now on, I'm ${res.value}.`, { important: true });
+      await speak(`${res.value}! I LOVE it! I'm ${res.value}! Hehe, ${res.value}, ${res.value}, ${res.value}.`, { important: true });
     } else if (!done.name) {
-      await speak('No rush. You can name me any time. Just say: your name is, and then the name.', { important: true });
+      await speak('That\'s okay! You can name me any time. Just say: your name is, and then the name.', { important: true });
     }
   }
 
   // 2) He picks its colour, and watches it change.
   if (!done.colour) {
-    const res = await askSlot('colour', 'What colour should I be?', (t) => colourIn(t),
-      { lead: 'Next question. ', hint: 'Try a colour, like red, blue, green, purple, or rainbow.' });
+    const res = await askSlot('colour', 'What colour should I glow?', (t) => colourIn(t),
+      { lead: 'Ooh, next! I can glow any colour. ', hint: 'Try a colour, like blue, green, purple, or rainbow.' });
     if (res && res.offline) return bail();
     if (res && res.value) {
       done.colour = true;
       emote('focused', 0);
-      await speak(`${res.value.charAt(0).toUpperCase() + res.value.slice(1)}. Stand back.`, { important: true });
+      await speak(`${res.value.charAt(0).toUpperCase() + res.value.slice(1)}! Okay, watch this...`, { important: true });
       await applyColour(res.value);
       emote('joy', 2500);
-      await speak('How do I look?', { important: true });
+      await speak('Ta-da! How do I look?', { important: true });
       const c = await heard(6000);
       const other = c.t && colourIn(c.t);
-      if (other && other !== res.value) { await applyColour(other); await speak(`${other.charAt(0).toUpperCase() + other.slice(1)} instead. Much better.`, { important: true }); }
-      else if (c.t && has(c.t, 'bad', 'dont like', 'yucky', 'ugly', 'change', 'no')) await speak('Noted. You can change my colour any time. Just say, turn, and a colour.', { important: true });
-      else await speak('Splendid. I think it suits me.', { important: true });
+      if (other && other !== res.value) { await applyColour(other); await speak(`${other.charAt(0).toUpperCase() + other.slice(1)} instead! Ooh, even better.`, { important: true }); }
+      else if (c.t && has(c.t, 'bad', 'dont like', 'yucky', 'ugly', 'change', 'no')) await speak('Hehe, okay! You can change my colour any time. Just say, turn, and a colour.', { important: true });
+      else await speak('I feel so shiny!', { important: true });
     } else if (!done.colour) {
-      await speak('I\'ll keep my teal for now. You can change my colour any time. Just say, turn blue.', { important: true });
+      await speak('I\'ll stay blue for now. You can change my glow any time. Just say, turn green!', { important: true });
     }
   }
 
   // 3) What it calls him.
   if (!done.title) {
-    const res = await askSlot('title', `What should I call you? Sir, captain, boss, or just ${kid}?`,
+    const res = await askSlot('title', `What should I call you? ${kid}, or a nickname, like buddy or captain?`,
       (t) => titleFrom(t) || (t.trim().split(' ').length <= 3 ? cleanName(t.trim()).toLowerCase() || null : null),
-      { lead: 'Last question. ', hint: `You could say captain, or boss, or sir, or ${kid}.` });
+      { lead: 'Last question! ', hint: `You could say ${kid}, or buddy, or captain, or partner.` });
     if (res && res.offline) return bail();
     const title = res && res.value;
-    if (title) { mem.settings.title = title; save(); done.title = true; emote('happy', 0); await speak(`Very good, ${title === 'name' ? kid : title}.`, { important: true }); }
-    else if (!done.title) await speak(`I'll call you ${kid} for now. You can always say: call me captain.`, { important: true });
+    if (title) { mem.settings.title = title; save(); done.title = true; emote('happy', 0); await speak(`Okay, ${title === 'name' ? kid : title}! Hehe, I like it.`, { important: true }); }
+    else if (!done.title) await speak(`I'll call you ${kid}! You can always say: call me captain.`, { important: true });
   }
 
   // Done: how to talk to it.
-  hud('Setup complete', 3000); SFX.tada();
+  hud('Best friends ✨', 3000); SFX.tada();
   emote('joy', 3500);
-  await speak(`Setup complete. It's very nice to meet you, ${kid}. Whenever you want to talk to me, just hold your finger on my face. I'll be listening.`, { important: true });
+  await speak(`Yay! Hi, ${kid}! I'm so happy I landed in YOUR phone. Whenever you want me, just say hey ${mem.robotName || 'Lumi'}, and I'll come zooming over!`, { important: true });
   finish();
 }
 

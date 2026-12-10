@@ -95,7 +95,7 @@ async function objectSearch(label, ms = 40000) {
   const hit = await findThing(label, ms, async () => {
     if (performance.now() > nag) { nag = performance.now() + 15000; await speak(pick(['Still searching.', `Any ${name} around here?`, 'Scanning.']), { react: true }); }
   });
-  if (hit) { SFX.tada(); emote('joy', 3000, 'exclaim'); B.happyBounce?.(); await speak(pick([`${cap(name)} located. Excellent work, ${addr()}.`, `Target acquired: one ${name}. Brilliant.`])); return true; }
+  if (hit) { SFX.tada(); emote('joy', 3000, 'exclaim'); B.happyBounce?.(); await speak(pick([`You found the ${name}! Great job, ${addr()}!`, `The ${name}! Yay!`])); return true; }
   emote('sad', 2000); await speak(`I couldn't spot ${a(name)}. Maybe next time.`); return false;
 }
 
@@ -122,11 +122,11 @@ export async function simonSays() {
       if (simon && did) { score++; SFX.happy(); emote('happy', 1200); await speak(pick(['Yes!', 'Correct.', 'Well done.', 'Perfect.']), { important: true }); }
       else if (simon) { emote('curious', 1200); await speak(pick(['Too slow, or I missed it. Next one.', 'Hmm, I didn\'t see it.']), { important: true }); }
       else if (did) { SFX.sad(); emote('laugh', 1500); await speak(pick(['Ha! I didn\'t say Simon says.', 'Gotcha. No Simon says.']), { important: true }); }
-      else { score++; emote('proud', 1200); await speak(pick(['Good, you didn\'t fall for it.', 'Excellent. No Simon, no move.']), { important: true }); }
+      else { score++; emote('proud', 1200); await speak(pick(['Hehe, you didn\'t fall for it!', 'Nice! I didn\'t say Simon says!']), { important: true }); }
       await sleep(500);
     }
     SFX.tada(); emote('joy', 3000);
-    await speak(`Game over. You got ${score} out of 7. ${score >= 6 ? 'Outstanding.' : score >= 4 ? 'Very good.' : 'We\'ll practise.'}`, { important: true });
+    await speak(`Game over. You got ${score} out of 7. ${score >= 6 ? 'Wow, amazing!' : score >= 4 ? 'Great job!' : 'Let\'s play again sometime!'}`, { important: true });
   } finally { brain.game = null; fastHands(false); }
 }
 const HUNT = ['cup', 'book', 'bottle', 'spoon', 'teddy bear', 'sports ball', 'banana', 'apple', 'remote', 'scissors', 'toothbrush', 'bowl', 'orange', 'backpack', 'clock', 'cell phone', 'chair'];
@@ -139,7 +139,7 @@ export async function scavengerHunt() {
     const items = [...HUNT].sort(() => Math.random() - 0.5).slice(0, 3);
     for (const it of items) { if (await objectSearch(it, 60000)) found++; await sleep(800); }
     SFX.tada(); emote('joy', 3000, 'exclaim');
-    await speak(`Hunt complete. You found ${found} out of 3. ${found === 3 ? 'A perfect score, chief engineer.' : 'Nicely done.'}`, { important: true });
+    await speak(`Hunt complete. You found ${found} out of 3. ${found === 3 ? 'You found them all! Woohoo!' : 'Great job!'}`, { important: true });
   } finally { brain.game = null; }
 }
 
@@ -151,7 +151,7 @@ export function startReactions() {
   bus.on('gesture', ({ name, x }) => {
     if (name === 'wave') react(6000, async () => { emote('happy', 2500); SFX.chirp(); getFace()?.look(0, 0); await speak(pick([`Hello, ${addr()}.`, 'Hi there.', `Good to see you, ${addr()}.`]), { react: true }); });
     if (name === 'thumbsUp') react(6000, async () => { emote('proud', 2500); await speak(pick(['Thank you.', 'Much appreciated.', 'Thumbs up received.']), { react: true }); });
-    if (name === 'thumbsDown') react(6000, async () => { emote('sad', 2500); await speak(pick(['Noted. I\'ll do better.', 'Oh. Feedback logged.']), { react: true }); });
+    if (name === 'thumbsDown') react(6000, async () => { emote('sad', 2500); await speak(pick(['Oh no! I\'ll try better.', 'Aww. Okay.']), { react: true }); });
     if (name === 'highFive') react(5000, async () => { SFX.tada(); emote('joy', 2500, 'exclaim'); B.happyBounce?.(); await speak(pick(['High five!', 'Up top!', 'Boom. High five.']), { react: true }); });
     if (name === 'fist') react(8000, async () => { emote('happy', 2000); await speak(pick(['Fist bump. Boom.', 'Pow.']), { react: true }); });
     if (name === 'peace') react(8000, async () => { emote('wink', 2000); await speak('Peace.', { react: true }); });
@@ -161,7 +161,7 @@ export function startReactions() {
     if (mem.settings.hearSounds === false) return;
     const quick = { sneeze: 'Bless you.', burp: pick(['Excuse you.', 'Pardon you!']), fart: pick(['Excuse you!', 'Was that a trumpet? Ha.', 'Air quality alert.']) };
     if (quick[name]) { if (brain.state === 'awake' && !brain.onboarding) react(4000, async () => { emote(name === 'sneeze' ? 'surprised' : 'laugh', 1800); await speak(quick[name], { react: true }); }); return; }
-    if (name === 'music') react(30000, async () => { emote('happy', 4000, 'music'); B.wiggle?.(); await speak(pick(['I hear music. Dance protocol?', 'Ooh, music. My circuits like this one.']), { react: true }); });
+    if (name === 'music') react(30000, async () => { emote('happy', 4000, 'music'); B.wiggle?.(); await speak(pick(['Ooh, music! Dance party?', 'I love this song! Wiggle wiggle!']), { react: true }); });
     if (name === 'laugh') react(20000, async () => { emote('laugh', 2500); SFX.happy(); });
     if (name === 'dog') react(30000, async () => { emote('curious', 2500); await speak(pick(['Was that a dog?', 'Canine detected.']), { react: true }); });
     if (name === 'cat') react(30000, async () => { emote('curious', 2000); await speak('Meow? Was that a cat?', { react: true }); });

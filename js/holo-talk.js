@@ -176,7 +176,7 @@ export async function tryHolo(t, raw, { speak, emote, ask, SFX }) {
   const kind = detectHolo(t);
   if (!kind) return undefined;
   const lower = raw.toLowerCase().replace(/[^a-z0-9 ,'-]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (kind === 'hide') { hide(); await speak(pick(['Hologram stored.', 'Closing the projection.', 'Very good.'])); return false; }
+  if (kind === 'hide') { hide(); await speak(pick(['Bye bye, hologram!', 'Poof! Gone!', 'Okay!'])); return false; }
   if (kind === 'list') {
     const d = designs();
     if (!d.length) { await speak('We haven\'t designed anything yet. Try: build a garbage truck with rocket boosters.'); return false; }
@@ -206,7 +206,7 @@ export async function tryHolo(t, raw, { speak, emote, ask, SFX }) {
     const a = (ACTIONS.find(([re]) => re.test(t)) || [])[1] || 'spin';
     if (a === 'fire' && !(cur.spec.atts || []).some((x) => x.id === 'laser')) { await speak('No lasers fitted, I\'m afraid. Say: add lasers.'); return false; }
     doAction(a, a === 'fire' ? 4 : 7); hud(`Test: ${a}`, 2500);
-    await speak({ fire: pick(['Lasers firing. Pew. Pew.', 'Test fire. Target: imaginary.']), fly: pick(['Flight test. All systems nominal.', 'Taking off.']), launch: 'Three. Two. One. Lift off.', spin: 'Spinning.', roar: 'Roar. Ahem. Very fierce.', stomp: 'Stomp. Stomp. Stomp.', drive: 'Test drive under way.', dance: 'Dance mode.' }[a]);
+    await speak({ fire: pick(['Pew pew pew!', 'Lasers! Pew pew!']), fly: pick(['Whoosh! It flies!', 'Up, up and away!']), launch: 'Three. Two. One. Lift off.', spin: 'Spinning.', roar: 'Roar. Ahem. Very fierce.', stomp: 'Stomp. Stomp. Stomp.', drive: 'Test drive under way.', dance: 'Dance mode.' }[a]);
     return false;
   }
   if (kind === 'recolour') { const col = colourOf(t); cur.spec = { ...cur.spec, colour: col }; show(cur.spec, { seconds: 16 }); await speak(`${col.charAt(0).toUpperCase() + col.slice(1)}. Much better.`); return false; }

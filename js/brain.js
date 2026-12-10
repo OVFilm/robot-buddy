@@ -114,7 +114,7 @@ export async function wakeUp(firstTime = false) {
   B.lookLevel();
   if (firstTime) return;
   emote('happy', 3000);
-  await speak(pick([P.greet(), `${P.greet()} All systems online.`, `Welcome back, ${addr()}.`]));
+  await speak(pick([P.greet(), `${P.greet()} I was waiting for you!`, `${addr()}! You're back!`]));
   interacted(0.2);
 }
 
@@ -126,8 +126,8 @@ export async function goToSleep(night = false) {
   face.set('sleepy');
   SFX.yawn();
   await sleep(900);
-  if (night) await speak(pick([`Goodnight, ${kidName()}. Powering down for the night.`, `Sleep well, ${addr()}. I'll be here in the morning.`]), { rate: 0.9 });
-  else if (Math.random() < 0.5) await speak(pick(['Entering standby.', 'Going into power-saving mode.', 'Standing by. Wake me if you need me.']), { rate: 0.9 });
+  if (night) await speak(pick([`Goodnight, ${kidName()}. Sweet dreams!`, `Night night, ${addr()}. I'll be right here in the morning.`]), { rate: 0.9 });
+  else if (Math.random() < 0.5) await speak(pick(['Yaaawn. Nap time.', 'I\'m gonna take a little nap.', 'Sleepy... wake me up if you need me.']), { rate: 0.9 });
   face.set('asleep');
   face.setDim(night ? 0.22 : 0.4);
   face.autoGaze = false;
@@ -157,7 +157,7 @@ function onPet() {
   emote(Math.random() < 0.3 ? 'love' : 'happy', 2200, Math.random() < 0.5 ? 'blush' : undefined);
   SFX.purr();
   vibrate([30, 40, 30, 40, 30]);
-  if (Math.random() < 0.25 && !speaking) speak(pick(['That\'s rather pleasant.', 'Thank you. Sensors appreciate that.', 'Very kind of you.', `Thank you, ${addr()}.`]), { react: true });
+  if (Math.random() < 0.25 && !speaking) speak(pick(['Hehe, that tickles!', 'Mmm, I love pats.', 'Aww, thank you!', `Hehe, ${addr()}!`]), { react: true });
 }
 
 function onTap(pos) {
@@ -171,7 +171,7 @@ function onTap(pos) {
     brain.pokes = [];
     emote('grumpy', 2500);
     SFX.angry();
-    speak(pick(['That is my face, you know.', 'Touch sensors are working perfectly. No need to keep testing them.', 'I do feel that, you realise.']), { react: true });
+    speak(pick(['Hey! That\'s my nose! Hehe.', 'Boop! You booped me!', 'Hehehe, stop, that tickles!']), { react: true });
   } else if (brain.pokes.length >= 3) {
     emote('surprised', 900); beep('excited', 4);
   } else {
@@ -186,7 +186,7 @@ async function onPickedUp() {
   act(async () => {
     emote('scared', 3000);
     SFX.scared();
-    await speak(pick(['Altitude increasing. Please mind the wheels.', 'Ah, we\'re airborne.', 'Where are we off to?']), { react: true });
+    await speak(pick(['Whee! I\'m flying!', 'Up up up! Where are we going?', 'Wheeee!']), { react: true });
   });
 }
 
@@ -199,7 +199,7 @@ function onShaken() {
     SFX.dizzy();
     vibrate(300);
     await sleep(600);
-    await speak(pick(['Whoa. Gyroscopes recalibrating...', 'That was... a lot of shaking. One moment.']), { rate: 0.9, react: true });
+    await speak(pick(['Whoa whoa whoa! I\'m dizzy!', 'Woooah. Everything is spinny.']), { rate: 0.9, react: true });
   });
 }
 
@@ -233,7 +233,7 @@ function onUpright() {
   clearInterval(tippedTimer); tippedTimer = null;
   emote('joy', 2500);
   SFX.happy();
-  speak(pick(['Thank you. Much better.', 'Upright again. Much obliged.']), { react: true });
+  speak(pick(['Phew! Thank you!', 'Thanks, buddy! Much better.']), { react: true });
 }
 
 function onFaceAppeared(f) {
@@ -256,9 +256,9 @@ function onRecognized({ name }) {
     emote('joy', 2500);
     SFX.happy();
     B.happyBounce();
-    if (!isKid) { await speak(pick([`Hello, ${name}.`, `Good to see you, ${name}.`, `Ah, ${name}. ${kid()} is in charge around here, but you're very welcome.`])); return; }
+    if (!isKid) { await speak(pick([`Hi ${name}!`, `Ooh, hi ${name}! Nice to see you!`, `Hi ${name}! ${kid()} is my best friend, but you can be my friend too.`])); return; }
     if (firstToday) { await greetFirstToday(name); return; }
-    await speak(pick([`Welcome back, ${addr()}.`, `Ah, ${name}. Good to see you.`, `${name}! There you are.`]));
+    await speak(pick([`${name}! You're back!`, `Hi ${name}! I missed you!`, `${name}! There you are!`]));
   }).then(() => { if (name === mem.kidName && Math.random() < 0.6) setTimeout(() => { if (!brain.busy && !brain.game) talk({ robotFirst: true }); }, 1500); });
 }
 
@@ -301,13 +301,13 @@ function onCovered() {
   if (brain.state !== 'awake' || !mayReact('covered')) return;
   coveredReacted = true;
   emote('curious', 0, 'question');
-  speak(pick(['Visual sensors are blocked.', 'Hmm, everything just went dark.']), { react: true });
+  speak(pick(['Hey! Who turned out the lights?', 'Hmm, I can\'t see! Is that your hand?']), { react: true });
 }
 function onUncovered() {
   if (!coveredReacted || brain.game || brain.chatting || brain.state !== 'awake') return;
   coveredReacted = false;
   emote('laugh', 2000); SFX.giggle();
-  speak(pick(['Ah, there you are.', 'Vision restored. Hello again.']), { react: true });
+  speak(pick(['Peekaboo! There you are!', 'Oh, hi again!']), { react: true });
 }
 
 function onDark() {
@@ -322,7 +322,7 @@ function onBattery(b) {
   if (brain.state !== 'awake' || brain.onboarding) return;
   const now = Date.now();
   if (b.charging && now - lastBatteryTalk > 60000) {
-    lastBatteryTalk = now; emote('happy', 2000); speak(pick(['Charging. Thank you.', 'Power connected. Lovely.']));
+    lastBatteryTalk = now; emote('happy', 2000); speak(pick(['Mmm, snack time. Thank you!', 'Ooh, that\'s yummy energy.']));
   }
 }
 
@@ -382,17 +382,17 @@ export async function doCommand(cmd, opt = {}) {
   interacted(0.1);
   const run = (fn) => act(fn);
   switch (cmd) {
-    case 'hello': return run(async () => { emote('joy', 2500); SFX.happy(); B.happyBounce(); await speak(`${P.greet()} ${mem.robotName ? mem.robotName + ' at your service.' : 'At your service.'}`); });
-    case 'name': return run(async () => { emote('proud', 2500); await speak(mem.robotName ? `I'm ${mem.robotName}, your personal assistant. And you are ${kid()}, chief engineer.` : `I'm your personal assistant. And you are ${kid()}, chief engineer.`); });
-    case 'love': return run(async () => { emote('love', 3500); SFX.happy(); vibrate([40, 60, 40]); await speak(pick([`I care about you very much too, ${kid()}.`, 'You\'re my favourite human. By a wide margin.'])); });
+    case 'hello': return run(async () => { emote('joy', 2500); SFX.happy(); B.happyBounce(); await speak(P.greet()); });
+    case 'name': return run(async () => { emote('proud', 2500); await speak(mem.robotName ? `I'm ${mem.robotName}! Your best friend from outer space. And you're ${kid()}!` : `I'm your best friend from outer space! You can give me a name, if you want.`); });
+    case 'love': return run(async () => { emote('love', 3500); SFX.happy(); vibrate([40, 60, 40]); await speak(pick([`I love you too, ${kid()}!`, 'You\'re my favourite person in the whole universe!'])); });
     case 'dance': return run(danceRoutine);
-    case 'spin': return run(async () => { emote('joy', 2000); SFX.happy(); await B.spin(1, 1400); await speak(pick(['Rotation complete.', 'Three hundred and sixty degrees. Precisely.'])); });
+    case 'spin': return run(async () => { emote('joy', 2000); SFX.happy(); await B.spin(1, 1400); await speak(pick(['Wheee!', 'Spinny spin spin!'])); });
     case 'sleep': return goToSleep(isBedtime(mem.settings));
     case 'parrot': return run(parrotRoutine);
     case 'feed': return run(feedRoutine);
     case 'joke': return run(async () => { const j = pick(JOKES); emote('curious', 0); await speak(j[0]); await sleep(1100); emote('happy', 2500); await speak(j[1]); });
-    case 'sing': return run(async () => { emote('happy', 0, 'music'); SFX.hum(); await sleep(1500); await speak('I\'m afraid singing isn\'t in my programming. But I can hum.', { rate: 0.95 }); face.set(baseline()); });
-    case 'beep': return run(async () => { emote('focused', 2500); B.drive(-0.4, -0.4, 1500); SFX.beepBeep(); await sleep(1600); await speak('Reversing. Please stand clear.'); });
+    case 'sing': return run(async () => { emote('happy', 0, 'music'); SFX.hum(); await sleep(1500); await speak('La la laaa! Hehe, I only know the hum part.', { rate: 0.95 }); face.set(baseline()); });
+    case 'beep': return run(async () => { emote('focused', 2500); B.drive(-0.4, -0.4, 1500); SFX.beepBeep(); await sleep(1600); await speak('Beep beep beep! Backing up!'); });
     case 'happy': return run(async () => { emote('joy', 2500); SFX.happy(); B.happyBounce(); });
     case 'sneeze': return run(sneeze);
     case 'riddle': case 'story': case 'fact': case 'wyr': case 'invent': case 'pretend': case 'chat': return chatActivity(cmd);
@@ -416,18 +416,18 @@ async function danceRoutine() {
   }
   stopMusic();
   emote('proud', 2500);
-  await speak(pick(['Party protocol complete.', 'And that concludes the dance portion of the day.', 'Nailed it, if I may say so.']));
+  await speak(pick(['Woohoo! Dance party!', 'Phew! That was so fun!', 'Did you see my moves?']));
   bump('games');
 }
 
 async function parrotRoutine() {
   emote('curious', 0);
-  await speak('Voice capture ready. Say something and I\'ll play it back.');
+  await speak('Say something, and I\'ll copy you!');
   pauseMic(true);
   face.set('focused');
   const ok = await parrot(3);
   pauseMic(false);
-  if (!ok) await speak('My microphone isn\'t responding. Apologies.');
+  if (!ok) await speak('Hmm, my ears aren\'t working right now. Sorry!');
   emote('laugh', 2000); SFX.giggle();
   bump('parrots');
 }
@@ -441,7 +441,7 @@ async function feedRoutine() {
   SFX.burp();
   brain.hunger = 0;
   bump('feeds');
-  await speak(pick(['Debris processed. Thank you.', 'Recycled. The planet thanks you.', 'Processed and filed under clean.']));
+  await speak(pick(['Yum! Thank you!', 'Recycled! The planet says thank you.', 'Munch munch. All clean!']));
   emote('happy', 2000);
 }
 
@@ -453,7 +453,7 @@ async function sneeze() {
   emote('joy', 0);
   B.drive(-0.5, -0.5, 150);
   await sleep(700);
-  await speak(pick(['Pardon me. Dust in the sensors.', 'Excuse me.']));
+  await speak(pick(['Achoo! Hehe, excuse me.', 'Oops! Bless me!']));
   face.set(baseline());
 }
 
@@ -461,7 +461,7 @@ async function sneeze() {
 async function wheelsReady() {
   if (B.body.connected) return true;
   emote('sad', 2500);
-  await speak(pick(['My wheels are offline at the moment. A grown-up can connect them from my settings.', 'I would love to, but my wheels aren\'t connected right now.']));
+  await speak(pick(['Oh no, my car isn\'t connected! A grown-up can connect it in my settings.', 'I want to, but my car isn\'t hooked up right now.']));
   return false;
 }
 // Drive for a while in small steps, so obstacles and "stop" are noticed quickly.
@@ -472,7 +472,7 @@ async function roll(l, r, ms) {
     if (brain.stopRequested) break;
     if (fwd && B.body.distance != null && B.body.distance > 0 && B.body.distance < 18) {
       B.stop(); emote('surprised', 1500); SFX.beepBeep();
-      await speak(pick(['Obstacle detected. Holding position.', 'Something is in my way. Stopping.']));
+      await speak(pick(['Whoa! Something\'s in the way!', 'Uh oh, I almost bonked into something!']));
       return false;
     }
     B.drive(l, r, 350);
@@ -486,8 +486,8 @@ async function driveCommand({ kind = 'around', amount = 1 } = {}) {
   brain.stopRequested = false;
   const t = (ms) => Math.round(ms * amount);
   emote('focused', 0);
-  if (kind === 'forward') { speak(pick(['Moving forward.', 'Forward it is.', 'Engaging forward drive.'])); await sleep(300); await roll(0.65, 0.65, t(1300)); }
-  else if (kind === 'back') { SFX.beepBeep(); speak(pick(['Reversing. Please stand clear.', 'Backing up.'])); await sleep(300); await roll(-0.6, -0.6, t(1100)); }
+  if (kind === 'forward') { speak(pick(['Here we go!', 'Vroom!', 'Forward!'])); await sleep(300); await roll(0.65, 0.65, t(1300)); }
+  else if (kind === 'back') { SFX.beepBeep(); speak(pick(['Beep beep beep! Backing up!', 'Backing up!'])); await sleep(300); await roll(-0.6, -0.6, t(1100)); }
   else if (kind === 'left' || kind === 'right') {
     const d = kind === 'right' ? 1 : -1;
     speak(pick([`Turning ${kind}.`, `${kind === 'right' ? 'Right' : 'Left'} turn.`])); await sleep(250);
@@ -497,11 +497,11 @@ async function driveCommand({ kind = 'around', amount = 1 } = {}) {
   else {
     // A little tour: out, look around, come back round.
     emote('joy', 0); SFX.happy();
-    await speak(pick(['Engaging drive mode. Hold on to something.', 'Taking myself for a spin.', 'Drive mode activated.']));
+    await speak(pick(['Road trip! Hold on!', 'Vroom vroom! Let\'s go!', 'Ooh, a drive! Wheee!']));
     const plan = [[0.6, 0.6, 1400], [0.55, -0.55, rand(380, 650)], [0.6, 0.6, 1200], [-0.55, 0.55, rand(500, 800)], [0.6, 0.6, 1000]];
     for (const [l, r, ms] of plan) { if (!await roll(l, r, ms * amount)) break; await sleep(150); }
     emote('proud', 2500);
-    await speak(pick(['Drive complete. Handling was excellent.', 'And we are parked. Smooth, if I say so myself.', 'Test drive complete. All four wheels accounted for.']));
+    await speak(pick(['That was SO fun!', 'And... parked! Did you see that?', 'Woohoo! Again, again!']));
   }
   face.set(baseline());
 }
@@ -542,14 +542,14 @@ async function greetFirstToday(name) {
 async function bedtimeRoutine() {
   emote('sleepy', 0);
   face.setColour([255, 170, 90]); face.setDim(0.7);   // warm, dim night-light colours
-  await speak(`It's ${new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}, ${addr()}. That's bedtime, according to my records.`, { important: true });
+  await speak(`It's ${new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' })}, ${addr()}. That means it's almost bedtime.`, { important: true });
   const { chatActivity } = await import('./chat.js');
-  await speak('Would you like a bedtime story? Just say yes, or say goodnight.', { important: true });
+  await speak('Do you want a bedtime story? Say yes, or say goodnight!', { important: true });
   const { listen } = await import('./voice.js');
   const r = await listen(7000);
   const t = ' ' + (r.text || '').toLowerCase() + ' ';
   if (/ (yes|yeah|sure|ok|okay|please|story) /.test(t)) { await chatActivity('story'); }
-  await speak(pick([`Goodnight, ${kid()}. Sleep well. I'll keep watch.`, `Sweet dreams, ${kid()}. See you in the morning.`]), { important: true, rate: 0.9 });
+  await speak(pick([`Goodnight, ${kid()}. Sweet dreams! I'll keep watch.`, `Night night, ${kid()}. See you in the morning!`]), { important: true, rate: 0.9 });
   face.setColour(mem.settings.faceColour || [47, 230, 208]);
   goToSleep(true);
 }
@@ -563,27 +563,27 @@ async function suitUp(deviceName) {
   mem.suits[key].uses++; save();
   const mark = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'][mem.suits[key].mark - 1] || mem.suits[key].mark;
   face.setThinking(true);
-  hud('Suit detected', 3000); SFX.wake();
+  hud('🚗', 2000); SFX.wake();
   await sleep(700);
-  hud(`Mark ${mark}: linking…`, 2000);
+  
   await sleep(900);
   face.setThinking(false);
   face.dissolve(); await sleep(400); face.assemble();
-  hud('Drive system: online', 3000);
+  
   emote('joy', 2500); SFX.tada();
   B.lookLevel(); await sleep(200); B.wiggle?.();
-  await speak(isNew ? `New suit detected. I'll call it Mark ${mark}. Ah, wheels. Much better.` : pick([`Mark ${mark}, online. Good to have my wheels back.`, `Suiting up. Mark ${mark}, ready.`]));
+  await speak(isNew ? 'Ooh! A car! Is this for me? I can drive now! Vroom!' : pick(['My car! Hi car!', 'Yay, wheels! Let\'s go somewhere!']));
 }
 
 // ---------- Idle life ----------
 const IDLE = [
   { w: 3, fn: async () => { face.look(rand(-1, 1), rand(-0.6, 0.4)); await sleep(800); face.look(rand(-1, 1), rand(-0.6, 0.4)); } },
-  { w: 1.2, fn: async () => { emote('focused', 0); hud('Running diagnostics…', 1800); SFX.chirp(); await sleep(1600); hud(pick(['All systems nominal', 'Sensors: OK · Memory: OK', 'Diagnostics complete: 0 faults']), 2400); face.set(baseline()); } },
-  { w: 1, fn: async () => { emote('curious', 0); hud('Scanning room…', 2200); face.look(-1, 0); if (turntable.connected) B.turnToward(-0.6); await sleep(900); face.look(1, 0); if (turntable.connected) B.turnToward(0.6); await sleep(900); face.look(0, 0); face.set(baseline()); } },
+  { w: 1.2, fn: async () => { emote('curious', 0); SFX.chirp(); face.look(0.6, -0.6); await sleep(1600); face.look(0, 0); face.set(baseline()); } },
+  { w: 1, fn: async () => { emote('curious', 0); face.look(-1, 0); if (turntable.connected) B.turnToward(-0.6); await sleep(900); face.look(1, 0); if (turntable.connected) B.turnToward(0.6); await sleep(900); face.look(0, 0); face.set(baseline()); } },
   { w: 0.8, fn: async () => { B.lookUp(); face.look(0, -0.8); await sleep(1200); B.lookLevel(); face.look(0, 0); } },
-  { w: 0.6, fn: async () => { emote('focused', 0); hud('Recalibrating sensors', 1800); B.nod(); await sleep(1500); face.set(baseline()); } },
+  { w: 0.6, fn: async () => { emote('happy', 0); B.nod(); await sleep(1500); face.set(baseline()); } },
   { w: 0.5, fn: async () => { emote('happy', 0, 'music'); SFX.hum(); await sleep(1600); face.set(baseline()); } },
-  { w: 0.15, fn: async () => { face.set('sleepy'); await sleep(1500); face.set('asleep'); await sleep(1600); emote('surprised', 1500, 'exclaim'); await speak('I wasn\'t asleep. I was... running a background process.', { noBeeps: true }); } },
+  { w: 0.15, fn: async () => { face.set('sleepy'); await sleep(1500); face.set('asleep'); await sleep(1600); emote('surprised', 1500, 'exclaim'); await speak('I wasn\'t sleeping! I was just... resting my eyes.', { noBeeps: true }); } },
 ];
 function pickIdle() {
   const total = IDLE.reduce((s, i) => s + i.w, 0);
@@ -619,7 +619,7 @@ function tick() {
     }
     // Talk about needs now and then.
     if (now - lastNeedTalk > 120000) {
-      if (brain.energy < 0.2) { lastNeedTalk = now; act(async () => { emote('sleepy', 2500); SFX.yawn(); await speak('Power reserves are getting low. I\'ll need charging soon.'); }); }
+      if (brain.energy < 0.2) { lastNeedTalk = now; act(async () => { emote('sleepy', 2500); SFX.yawn(); await speak('I\'m getting sleepy. Can somebody plug me in?'); }); }
     }
     if (!brain.busy && face.expr !== baseline() && !emoteTimer) face.set(baseline());
     // Moments it saves for when he's right there: friendship milestones, bedtime.
@@ -684,7 +684,7 @@ export function startBrain() {
     face.setListening(false);
     if (brain.state !== 'awake') await wakeUp();
     interacted(0.15);
-    emote('happy', 0); hud(rest !== null ? 'Voice command' : 'Heard you');
+    emote('happy', 0); 
     talk({ firstText: rest !== null ? rest : text });
   });
   bus.on('talkRequest', async () => { if (brain.onboarding || !mem.met) return; if (brain.state !== 'awake') await wakeUp(); interacted(0.1); talk(); });
@@ -695,7 +695,7 @@ export function startBrain() {
   bus.on('thinking', ({ on, ms }) => { face.setThinking(on); clearTimeout(thinkTimer); if (on && ms) thinkTimer = setTimeout(() => face.setThinking(false), ms); });
   // Suits: the phone is the robot; anything it plugs into is a suit it wears.
   bus.on('bodyConnected', ({ name }) => { if (brain.state === 'awake') act(() => suitUp(name)); });
-  bus.on('bodyHello', (m) => { if (m.caps && !brain.suitCaps) { brain.suitCaps = m.caps; hud(`Systems: ${m.caps.join(' · ')}`, 4000); } });
-  bus.on('bodyDisconnected', () => { brain.suitCaps = null; if (brain.state === 'awake') { hud('Suit disconnected'); emote('neutral', 0); speak('Suit disconnected. Back to phone mode.', { react: true }); } });
+  bus.on('bodyHello', (m) => { if (m.caps && !brain.suitCaps) { brain.suitCaps = m.caps;  } });
+  bus.on('bodyDisconnected', () => { brain.suitCaps = null; if (brain.state === 'awake') { hud('Suit disconnected'); emote('neutral', 0); speak('Bye bye, car! I\'m just in the phone now.', { react: true }); } });
   setInterval(tick, 1000);
 }

@@ -92,7 +92,7 @@ export async function trySkill(t, raw, askFn, brain) {
   // --- Status report
   if (has(t, 'status report', 'status', 'diagnostics', 'system check', 'how are your systems', 'run a diagnostic')) {
     emote('focused', 0);
-    hud('Running diagnostics…', 1500); SFX.chirp();
+    SFX.chirp();
     await new Promise((r) => setTimeout(r, 1200));
     const parts = [];
     if (battery.level != null) { parts.push(`Battery at ${Math.round(battery.level * 100)} percent${battery.charging ? ', charging' : ''}.`); hud(`Power: ${Math.round(battery.level * 100)}%`); }
@@ -102,7 +102,7 @@ export async function trySkill(t, raw, askFn, brain) {
     parts.push(`Memory holds ${facts} entries about your world.`); hud(`Memory: ${facts} entries`);
     if (timers.length) parts.push(`${timers.length} timer${timers.length === 1 ? '' : 's'} running.`);
     emote('proud', 2500);
-    return line(`Status report. ${parts.join(' ')} All other systems nominal.`);
+    return line(`Here's how I'm doing! ${parts.join(' ')} And I'm feeling happy!`);
   }
 
   // --- Spelling
@@ -118,7 +118,7 @@ export async function trySkill(t, raw, askFn, brain) {
 
   // --- Protocols
   if (has(t, 'self destruct', 'selfdestruct', 'destruct')) { emote('focused', 2500); return line('Self-destruct is disabled. Your father was very firm about that.'); }
-  if (has(t, 'party protocol', 'house party', 'dance protocol', 'party mode')) { await line('Party protocol, engaged.'); doCommand('dance'); return false; }
+  if (has(t, 'party protocol', 'house party', 'dance protocol', 'party mode')) { await line('Dance party!'); doCommand('dance'); return false; }
   if (has(t, 'sentry mode', 'guard mode', 'security mode', 'guard my', 'protect my', 'sentry')) { doCommand('guard'); return false; }
   if (has(t, 'cleanup protocol', 'clean up protocol', 'garbage protocol', 'patrol')) { doCommand('garbage'); return false; }
   if (has(t, 'standby', 'sleep mode', 'power down', 'shut down', 'go to sleep')) { doCommand('sleep'); return false; }
@@ -126,7 +126,7 @@ export async function trySkill(t, raw, askFn, brain) {
     emote('focused', 0); hud('Scanning…', 2500); B.turnToward(-0.7);
     await new Promise((r) => setTimeout(r, 1200)); B.turnToward(0.7); await new Promise((r) => setTimeout(r, 1200));
     hud('Scan complete', 2500); emote('neutral', 0);
-    return line(pick(['Scan complete. No threats detected. One excellent engineer present.', 'Scan complete. All clear.']));
+    return line(pick(['I looked everywhere! I only see you. Hi!', 'All clear! Just us here.']));
   }
 
   // --- Why / how questions
@@ -143,11 +143,11 @@ export async function trySkill(t, raw, askFn, brain) {
       emote('focused', 0); hud('Accessing knowledge base…', 1600);
       await new Promise((r) => setTimeout(r, 500));
       emote('happy', 0);
-      await speak(pick(['Good question.', 'Excellent question.', 'Ah. I know this one.', 'Right.']), { noBeeps: true });
+      await speak(pick(['Ooh, good question!', 'I know this one!', 'Ooh, okay!']), { noBeeps: true });
       await speak(e.a, { noBeeps: true });
       lastExplain = e;
       Life.diary(`you asked me ${raw.toLowerCase().replace(/[?.!]/g, '')}`); Life.satisfy('curiosity', 0.2);
-      if (e.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e.more, no: 'Very good. Ask me anything else, any time.' });
+      if (e.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e.more, no: 'Okay! Ask me anything, any time!' });
       return false;
     }
     // Worded differently from anything in my files? Compare meanings before giving up.
@@ -159,7 +159,7 @@ export async function trySkill(t, raw, askFn, brain) {
         await speak(pick(['Good question.', 'Let me see. I think this is what you mean.']), { noBeeps: true });
         await speak(e2.a, { noBeeps: true });
         lastExplain = e2;
-        if (e2.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e2.more, no: 'Very good.' });
+        if (e2.more) return askFn('Would you like to know more?', 'curious', { type: 'yesno', yes: e2.more, no: 'Okay!' });
         return false;
       }
     }
@@ -168,8 +168,8 @@ export async function trySkill(t, raw, askFn, brain) {
       logQuestion(raw);
       emote('curious', 2500);
       return line(pick([
-        `That's an excellent question, ${addr()}, and I don't have the answer in my files. I've saved it so we can find out. Try asking Dad, too.`,
-        'Good question. I don\'t know that one yet. I\'ve logged it for further research.',
+        `Ooh, that's a great question, ${addr()}! I don't know! Maybe ask Dad, and then tell me?`,
+        'Hmm! I don\'t know that one yet. We can find out together!',
       ]));
     }
   }

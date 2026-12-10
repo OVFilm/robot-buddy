@@ -118,7 +118,7 @@ async function stopwatch() {
   mem.stats.bestTime = mem.stats.bestTime ? Math.min(mem.stats.bestTime, secs) : secs; save();
   Life.diary(`I timed you: ${secs.toFixed(1)} seconds`);
   emote('proud', 2500);
-  await speak(`${secs.toFixed(1)} seconds. ${secs < 5 ? 'Remarkably quick.' : secs < 20 ? 'Very respectable.' : 'Steady and determined.'}`, { important: true });
+  await speak(`${secs.toFixed(1)} seconds. ${secs < 5 ? 'Whoa, super fast!' : secs < 20 ? 'Nice and quick!' : 'You did it!'}`, { important: true });
   await sleep(1500); closeTool();
   return false;
 }
@@ -209,7 +209,7 @@ async function logInvention(askFn) {
   let img = null;
   if (vision.ready) {
     open(`<div class="t-title">INVENTION ARCHIVE</div><div class="t-big" id="cd">3</div><div class="t-sub">Hold it up to my camera</div>`);
-    await speak('Excellent. Hold it up in front of my camera.', { important: true });
+    await speak('Ooh! Hold it up so I can see!', { important: true });
     for (const n of [3, 2, 1]) { const e = document.getElementById('cd'); if (e) e.textContent = n; SFX.chirp(); await sleep(800); }
     img = snapshot();
     flashEl.style.opacity = 1; setTimeout(() => (flashEl.style.opacity = 0), 120);
@@ -238,7 +238,7 @@ export async function inventionAnswer(p, t, raw, askFn) {
     closeTool();
     emote('proud', 3000); SFX.tada();
     hud(`Archived: ${name} (#${n})`);
-    await speak(`Logged in the invention archive. ${name}, invented by ${kidName()}. That makes ${n} invention${n === 1 ? '' : 's'} on file.`, { important: true });
+    await speak(`I saved it! The ${name}, invented by ${kidName()}! That's ${n} invention${n === 1 ? '' : 's'} so far!`, { important: true });
     return false;
   }
   return undefined;

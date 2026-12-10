@@ -40,7 +40,7 @@ export const needs = () => L.needs;
 // ---------- Friendship ----------
 const LEVELS = [
   { at: 0, name: 'new' },
-  { at: 60, name: 'friends', line: (k) => `${k}, I've been thinking. I've decided something. We're officially friends. I've updated my records.` },
+  { at: 60, name: 'friends', line: (k) => `${k}, guess what? I've decided something. You're officially my best friend in the whole universe!` },
   { at: 200, name: 'good friends', line: (k) => `${k}, I've run the numbers, and you're officially my favourite human. Good friends, as of today.` },
   { at: 500, name: 'best friends', line: (k) => `${k}. Best friends. I've made it permanent in my memory. There's no undo button.` },
 ];

@@ -5,7 +5,7 @@
 export const TOPICS = {
   trucks: {
     words: ['garbage truck', 'garbage trucks', 'truck', 'trucks', 'dump truck', 'excavator', 'digger', 'bulldozer', 'crane', 'tractor', 'fire truck', 'loader', 'recycling truck', 'cement mixer'],
-    love: 'Heavy machinery. One of my favourite subjects, as it happens.',
+    love: 'Garbage trucks and diggers! I LOVE big machines!',
     facts: [
       'Automated garbage trucks use a hydraulic arm to grab, lift and empty the bin, all controlled by the driver with a joystick.',
       'A garbage truck has a compactor that squeezes the trash, so it can carry several times more than it otherwise would.',
@@ -21,11 +21,11 @@ export const TOPICS = {
       'Have you watched a garbage truck empty the bins? What did you notice?',
       'If you had an excavator for a day, what would you build?',
     ],
-    replies: ['Excellent engineering thinking.', 'I\'d like to see that design.', 'You clearly know your machines.'],
+    replies: ['Awesome inventor thinking.', 'I\'d like to see that design.', 'You clearly know your machines.'],
   },
   dinosaurs: {
     words: ['dinosaur', 'dinosaurs', 'dino', 't rex', 'trex', 'triceratops', 'stegosaurus', 'raptor', 'velociraptor', 'brachiosaurus', 'pterodactyl', 'spinosaurus', 'ankylosaurus'],
-    love: 'Dinosaurs. Ruled the Earth for over a hundred and sixty million years. Impressive track record.',
+    love: 'Dinosaurs! RAWR! They were SO big!',
     facts: [
       'A T-rex tooth could be as long as a banana, and its bite was one of the strongest of any land animal ever.',
       'Many dinosaurs had feathers. Birds are living dinosaurs, so technically, a pigeon is a very small dinosaur.',
@@ -41,11 +41,11 @@ export const TOPICS = {
       'Would you rather ride a T-rex or a triceratops?',
       'If you found a fossil, what would you hope it was?',
     ],
-    replies: ['A formidable choice.', 'Excellent reasoning.', 'Scientifically speaking, a very good answer.'],
+    replies: ['A formidable choice.', 'Awesome reasoning.', 'Scientifically speaking, a very good answer.'],
   },
   space: {
     words: ['space', 'rocket', 'rockets', 'planet', 'planets', 'moon', 'mars', 'astronaut', 'astronauts', 'star', 'stars', 'sun', 'alien', 'aliens', 'jupiter', 'saturn', 'galaxy', 'spaceship'],
-    love: 'Space. The final frontier. I\'d quite like to visit, someday.',
+    love: 'Space! That\'s where I came from! It\'s really far.',
     facts: [
       'The Sun is a star. About one million Earths could fit inside it.',
       'Astronauts grow up to five centimetres taller in space, because there\'s no gravity squashing their spine.',
@@ -65,7 +65,7 @@ export const TOPICS = {
   },
   animals: {
     words: ['dog', 'dogs', 'puppy', 'cat', 'cats', 'kitten', 'lion', 'tiger', 'shark', 'sharks', 'whale', 'elephant', 'monkey', 'bear', 'snake', 'horse', 'cow', 'pig', 'chicken', 'frog', 'bunny', 'rabbit', 'fish', 'octopus', 'penguin', 'giraffe', 'raccoon', 'wolf', 'fox', 'owl', 'bird', 'spider', 'bug', 'bugs', 'animal', 'animals'],
-    love: 'Animals. Nature\'s original engineering. Endlessly fascinating.',
+    love: 'Animals! Earth has the coolest animals!',
     facts: [
       'An octopus has three hearts, blue blood, and can solve puzzles. Possibly smarter than some robots.',
       'Sea otters hold hands while they sleep so they don\'t drift apart.',
@@ -82,7 +82,7 @@ export const TOPICS = {
       'If you could talk to one animal, which one, and what would you ask it?',
       'Which animal has the best superpower?',
     ],
-    replies: ['An excellent choice.', 'Good thinking.', 'I\'d never have thought of that. Well done.'],
+    replies: ['An awesome choice.', 'Good thinking.', 'I\'d never have thought of that. Well done.'],
   },
   markrober: {
     words: ['mark rober', 'mark robber', 'mark robert', 'crunch labs', 'crunchlabs', 'crunch lab'],
@@ -105,7 +105,7 @@ export const TOPICS = {
   },
   robots: {
     words: ['robot', 'robots', 'machine', 'machines', 'build', 'building', 'invent', 'inventor', 'invention', 'engineer', 'gears', 'science', 'experiment'],
-    love: 'Engineering and inventing. My favourite subject. And clearly yours too.',
+    love: 'Inventing! That\'s my favourite thing to do with you!',
     facts: [
       'Engineers almost never get it right the first time. They build, test, find what broke, and try again. That\'s the whole job.',
       'A lever lets you lift something far heavier than you could on your own. With a long enough lever, you could lift a car.',
@@ -125,7 +125,7 @@ export const TOPICS = {
   },
   lego: {
     words: ['lego', 'legos', 'blocks', 'bricks', 'minecraft'],
-    love: 'LEGO. Excellent building material. Part of my own chassis, as you know.',
+    love: 'LEGO! You can build anything with it!',
     facts: [
       'There are more LEGO minifigures in the world than there are people.',
       'Just six standard LEGO bricks can be put together in over nine hundred million different ways.',
@@ -136,42 +136,42 @@ export const TOPICS = {
   },
   food: {
     words: ['pizza', 'ice cream', 'cookie', 'cookies', 'candy', 'chocolate', 'pancakes', 'spaghetti', 'pasta', 'chicken nuggets', 'nuggets', 'fries', 'apple', 'banana', 'cake', 'breakfast', 'lunch', 'dinner', 'snack', 'hot dog', 'popcorn', 'cereal', 'mac and cheese'],
-    love: 'Food. I can\'t eat, sadly, but I find the chemistry fascinating.',
+    love: 'Food! Earth food looks SO yummy.',
     facts: ['Honey never spoils. Edible honey has been found in ancient Egyptian tombs.', 'Bananas are berries. Strawberries are not.', 'Carrots used to be purple, a long time ago.', 'Popcorn pops because a tiny drop of water inside turns to steam and bursts the kernel.'],
     questions: ['What did you have to eat today?', 'If you invented a new food, what would it be?', 'What would go on your perfect pizza?'],
     replies: ['Sounds delicious, by all reports.', 'A well-designed meal.', 'Noted for future menu planning.'],
   },
   school: {
     words: ['school', 'kindergarten', 'teacher', 'class', 'daycare', 'recess', 'homework', 'bus'],
-    love: 'School. Where engineers are made.',
+    love: 'School! Do you learn cool stuff there?',
     facts: ['Your brain physically changes when you learn something new. It builds new connections.', 'In some places, children travel to school by boat.'],
     questions: ['What did you learn today?', 'What was the best part of your day at school?', 'Who did you play with?'],
-    replies: ['Very good. Knowledge acquired.', 'That sounds like a productive day.', 'I\'m proud of you.'],
+    replies: ['Yay. Knowledge acquired.', 'That sounds like a productive day.', 'I\'m proud of you.'],
   },
   outside: {
     words: ['snow', 'snowman', 'sled', 'sledding', 'rain', 'park', 'playground', 'swing', 'slide', 'beach', 'pool', 'swimming', 'bike', 'outside', 'hockey', 'skating', 'soccer', 'tree', 'trees'],
-    love: 'Outdoors. I\'m an indoor model, I\'m afraid, but I like hearing about it.',
+    love: 'Outside! I can\'t go out of the phone, but I love hearing about it.',
     facts: ['No two snowflakes are exactly alike, because each one grows a slightly different way as it falls.', 'Trees share water and food with each other through fungus around their roots.', 'A rainbow is really a full circle. From the ground, we only see half.'],
     questions: ['What\'s your favourite thing to do outside?', 'What makes good snow for a snowman?', 'What\'s the best thing at the park?'],
-    replies: ['Sounds excellent.', 'Tougher than me. I\'d freeze.', 'Do report back next time.'],
+    replies: ['Sounds awesome.', 'Tougher than me. I\'d freeze.', 'Do report back next time.'],
   },
   christmas: {
     words: ['christmas', 'santa', 'presents', 'present', 'reindeer', 'elf', 'elves', 'snowflake', 'gift', 'gifts'],
-    love: 'Christmas. My activation day, as it happens. I came online on Christmas morning.',
+    love: 'Christmas! That\'s the day I came to live with you!',
     facts: ['Reindeer eyes change colour from gold in summer to blue in winter, to help them see in the dark.', 'To visit every house in one night, Santa would need to travel faster than anything ever built. Remarkable logistics.'],
     questions: ['What was your favourite present?', 'How do you think Santa\'s sleigh works?', 'What would you invent for Santa?'],
-    replies: ['An excellent choice.', 'Interesting theory.', 'Very festive.'],
+    replies: ['An awesome choice.', 'Interesting theory.', 'Very festive.'],
   },
   family: {
     words: ['mom', 'mommy', 'mum', 'dad', 'daddy', 'sister', 'brother', 'baby', 'grandma', 'grandpa', 'nana', 'papa', 'family', 'cousin', 'auntie', 'uncle'],
-    love: 'Family. The most important team there is.',
+    love: 'Family! The best team ever.',
     facts: [],
     questions: ['What\'s your favourite thing to do with your family?', 'Who gives the best hugs in your family?', 'Who in your family makes you laugh the most?'],
-    replies: ['That\'s lovely to hear.', 'They sound wonderful.', 'Excellent team.'],
+    replies: ['That\'s lovely to hear.', 'They sound wonderful.', 'Awesome team.'],
   },
   shows: {
     words: ['movie', 'movies', 'show', 'cartoon', 'tv', 'video', 'youtube', 'watch', 'watching'],
-    love: 'A show? I\'d be happy to hear about it.',
+    love: 'Ooh, a show? Tell me about it!',
     facts: ['Cartoons are made from thousands of pictures shown very fast, usually twenty-four every second.'],
     questions: ['What happens in it?', 'Who\'s your favourite character?', 'What was the best part?'],
     replies: ['Sounds very entertaining.', 'I\'ll add it to my viewing list.', 'Good taste.'],
@@ -192,11 +192,11 @@ export const INVENT = {
 
 // Pretend adventures (simulations).
 export const PRETEND = [
-  { set: 'We\'re astronauts on a rocket. Launch in three, two, one... We\'re in orbit. What do you see out the window, commander?', react: ['Fascinating. Let\'s get closer.', 'Unidentified object. Possibly friendly. Wave hello.', 'Remarkable view.'], end: 'Re-entry complete. Excellent piloting, commander.' },
+  { set: 'We\'re astronauts on a rocket. Launch in three, two, one... We\'re in orbit. What do you see out the window, commander?', react: ['Whoa. Let\'s get closer.', 'Unidentified object. Possibly friendly. Wave hello.', 'Remarkable view.'], end: 'Re-entry complete. Awesome piloting, commander.' },
   { set: 'We\'re the city garbage crew. A huge pile of trash is blocking the main road. What\'s the plan?', react: ['Good plan. Deploying the claw.', 'Reversing. Beep, beep, beep.', 'Compactor engaged.'], end: 'Road cleared. Best crew in the city.' },
   { set: 'We\'ve landed on dinosaur island. Something large is moving in the trees. What do we do?', react: ['Agreed. Quietly now.', 'It\'s a triceratops. And it seems friendly.', 'Running! Running is good!'], end: 'Back on the boat, all safe. What an expedition.' },
   { set: 'We\'re pirates, and I\'ve found a treasure map. Where shall we sail, captain?', react: ['Full speed ahead.', 'Land spotted. Let\'s dig.', 'A treasure chest. What\'s inside?'], end: 'Treasure secured. A fine voyage, captain.' },
-  { set: 'We\'re in a submarine at the bottom of the ocean. What creature do you see?', react: ['Remarkable. Take a picture.', 'It\'s swimming right past the window.', 'Sonar says there\'s something even bigger nearby.'], end: 'Surfacing now. Excellent exploring.' },
+  { set: 'We\'re in a submarine at the bottom of the ocean. What creature do you see?', react: ['Remarkable. Take a picture.', 'It\'s swimming right past the window.', 'Sonar says there\'s something even bigger nearby.'], end: 'Surfacing now. Awesome exploring.' },
   { set: 'We\'re in the lab, and the giant robot we built has escaped. It\'s heading for the city. What do we do?', react: ['Good thinking. Activating the remote.', 'It\'s turning around.', 'It looks... confused. Perhaps it wants a hug.'], end: 'Robot recovered. Note to self: add an off switch next time.' },
 ];
 
@@ -250,6 +250,6 @@ export const CHAT_QUESTIONS = [
   'What\'s the most interesting thing you noticed today?',
 ];
 export const CHAT_REPLIES = [
-  'Excellent answer.', 'Fascinating.', 'Now that\'s interesting.', 'I hadn\'t thought of that.', 'Very good thinking.',
+  'Awesome answer.', 'Whoa.', 'Now that\'s interesting.', 'I hadn\'t thought of that.', 'Yay thinking.',
   'Ha. Well put.', 'I\'ll add that to my files.', 'That\'s a genuinely clever idea.',
 ];
