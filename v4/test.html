@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrappy test bench</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #111; color: #eee; }
+  header { padding: 10px 14px; background: #222; position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  header b { margin-right: auto; }
+  .pill { padding: 3px 10px; border-radius: 99px; background: #444; font-size: 13px; }
+  .ok { background: #1f6b3a; } .bad { background: #8a2b2b; } .warn { background: #8a6a1b; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; padding: 12px; }
+  section { background: #1b1b1b; border: 1px solid #333; border-radius: 10px; padding: 12px; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  h2 small { font-weight: normal; color: #aaa; }
+  button { font: inherit; padding: 9px 14px; margin: 3px 3px 3px 0; border-radius: 8px; border: 0; background: #3a5f9a; color: #fff; }
+  button.grey { background: #444; } button.red { background: #8a2b2b; } button.green { background: #1f6b3a; }
+  button:active { filter: brightness(1.3); }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 14px; }
+  .kv span:nth-child(odd) { color: #aaa; }
+  .log { height: 140px; overflow: auto; background: #0c0c0c; font: 12px/1.35 ui-monospace, monospace; padding: 6px; border-radius: 6px; white-space: pre-wrap; }
+  input[type=range] { width: 160px; } input[type=number] { width: 58px; font: inherit; background: #222; color: #eee; border: 1px solid #444; border-radius: 6px; padding: 4px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 6px; }
+  .pad button { height: 54px; margin: 0; }
+  #camWrap { position: relative; width: 100%; aspect-ratio: 4/3; background: #000; border-radius: 8px; overflow: hidden; }
+  #cam, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #cam { object-fit: contain; transform: scaleX(-1); }
+  #overlay { transform: scaleX(-1); }
+  .big { font-size: 28px; font-weight: 600; }
+  .note { color: #aaa; font-size: 13px; margin: 4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <b>Scrappy test bench (v4)</b>
+  <span id="pCar" class="pill">car: not connected</span>
+  <span id="pTT" class="pill">turntable: not connected</span>
+  <span id="pBt" class="pill">Bluetooth: checking</span>
+</header>
+<main>
+
+<section>
+  <h2>S1 · S2 Bluetooth <small>memory and reconnecting</small></h2>
+  <div class="kv">
+    <span>Web Bluetooth</span><span id="sBt">…</span>
+    <span>Remembers devices (getDevices)</span><span id="sGet">…</span>
+    <span>Remembered now</span><span id="sKnown">…</span>
+  </div>
+  <div class="row">
+    <button id="bCar">Connect car</button>
+    <button id="bTT">Connect turntable</button>
+    <button class="grey" id="bReload">Reload page (S1)</button>
+  </div>
+  <p class="note">S1: connect both, then tap Reload. Pass = both reconnect by themselves with no device picker.<br>
+  S2: with this page open, switch the car off for 10 s and back on, then the turntable. Pass = each reconnects by itself within 30 s.</p>
+  <div class="log" id="logBt"></div>
+</section>
+
+<section>
+  <h2>Car <small>telemetry and remote (R1)</small></h2>
+  <div class="kv">
+    <span>Firmware</span><span id="cFw">–</span>
+    <span>Last reset</span><span id="cReset">–</span>
+    <span>Uptime</span><span id="cUp">–</span>
+    <span>Distance</span><span id="cDist">–</span>
+    <span>Floor L / M / R</span><span id="cFloor">–</span>
+    <span>Picked up</span><span id="cLift">–</span>
+    <span>Last remote key</span><span id="cIr" class="big">–</span>
+  </div>
+  <p class="note">R1: press every remote key from 2 m, pointed at the IR receiver (front right corner). Each one should show here. Pressed keys so far: <span id="irSeen">none</span></p>
+  <div class="log" id="logCar"></div>
+</section>
+
+<section>
+  <h2>Drive <small>wheels off the floor first</small></h2>
+  <div class="row">
+    <div class="pad">
+      <span></span><button data-d="1,1">▲</button><span></span>
+      <button data-d="-0.7,0.7">◀</button><button class="red" id="bStop">■</button><button data-d="0.7,-0.7">▶</button>
+      <span></span><button data-d="-1,-1">▼</button><span></span>
+    </div>
+    <div>
+      <div class="row">Speed <input type="range" id="rSpeed" min="0.2" max="1" step="0.05" value="0.6"> <span id="vSpeed">0.6</span></div>
+      <div class="row">Kick <input type="range" id="rKick" min="0.3" max="1" step="0.02" value="0.6"> <span id="vKick">0.60</span></div>
+      <div class="row">Crawl <input type="range" id="rRun" min="0.15" max="0.9" step="0.01" value="0.38"> <span id="vRun">0.38</span></div>
+      <label class="row"><input type="checkbox" id="cPush"> push mode (no obstacle stop)</label>
+    </div>
+  </div>
+  <p class="note">Hold an arrow to drive. Find the lowest Crawl that still turns all 4 wheels from a stop at Speed 0.2, then add 0.03.</p>
+</section>
+
+<section>
+  <h2>Servos <small>calibration</small></h2>
+  <div id="servoRows"></div>
+  <p class="note">Move a servo slowly with its slider. Note the angle just before the tool touches a hard stop at each end, then set Min and Max 4° inside those, Home to its rest angle, and Up to the angle where the tool counts as raised (blank = never). Save writes them to the car.</p>
+</section>
+
+<section>
+  <h2>V1 Servo power <small>5-minute load test</small></h2>
+  <p class="note">Plug the pan servo, an MG90S in pin 26 and one in pin 27, horns on, car on a box with wheels off the floor. This runs all three servos and the wheels hard at once, on purpose.</p>
+  <div class="row"><button class="green" id="bLoad">Start load test</button><button class="red" id="bLoadStop">Stop</button></div>
+  <div class="kv">
+    <span>Time</span><span id="vTime" class="big">–</span>
+    <span>Bluetooth drops</span><span id="vDrops">0</span>
+    <span>Board resets</span><span id="vResets">0</span>
+    <span>Result</span><span id="vResult">–</span>
+  </div>
+</section>
+
+<section>
+  <h2>Turntable <small>N1 heading · N2 sleep</small></h2>
+  <div class="row">
+    <button id="tL">⟲ Left</button><button class="red" id="tS">Stop</button><button id="tR">Right ⟳</button>
+    <label class="row"><input type="checkbox" id="tFlip"> turns the wrong way</label>
+    <label class="row"><input type="checkbox" id="tStuck"> gets stuck spinning</label>
+  </div>
+  <div class="kv">
+    <span>Head angle (gyro)</span><span id="vHead" class="big">–</span>
+    <span>Turn speed</span><span id="vRate">–</span>
+    <span>Idle for</span><span id="vIdle">–</span>
+  </div>
+  <div class="row"><button class="grey" id="bZero">Set forward = 0°</button><button id="bN1">Run N1: 10 random turns, then face forward</button></div>
+  <p class="note">N1: point the phone straight ahead, tap Set forward, then Run N1. Pass = it ends within about 15° of straight ahead.<br>
+  N2: leave everything still for 30 min; the log shows if the turntable switches itself off.</p>
+  <div class="log" id="logTT"></div>
+</section>
+
+<section>
+  <h2>H2 Camera angle</h2>
+  <div class="kv">
+    <span>Phone tilt</span><span id="vTilt" class="big">–</span>
+    <span>Camera stream</span><span id="vStream">–</span>
+    <span>Face</span><span id="vFace">–</span>
+  </div>
+  <div class="row"><button id="bCam">Start camera</button><button class="grey" id="bShot">Save screenshot</button></div>
+  <div id="camWrap"><video id="cam" playsinline muted></video><canvas id="overlay"></canvas></div>
+  <p class="note">Phone in landscape on the turntable. Set the tilt joint to 0°, then 6°, then 12° down (read "Phone tilt"). At each: someone sitting about 60 cm in front, a block in the raised scoop, and a block on the floor at 20 and 30 cm. Save a screenshot each time and send them. The green line is where the floor meets the bottom edge.</p>
+</section>
+
+</main>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const t0 = performance.now();
+const stamp = () => ((performance.now() - t0) / 1000).toFixed(1).padStart(6) + 's ';
+function log(box, msg) { const el = $(box); el.textContent += stamp() + msg + '\n'; el.scrollTop = el.scrollHeight; }
+const store = { get: (k, d) => { try { const v = localStorage.getItem('tb.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+                set: (k, v) => { try { localStorage.setItem('tb.' + k, JSON.stringify(v)); } catch (e) {} } };
+function pill(id, text, cls) { const p = $(id); p.textContent = text; p.className = 'pill ' + (cls || ''); }
+
+// ---------------- Bluetooth basics (S1) ----------------
+const bt = navigator.bluetooth;
+$('sBt').textContent = bt ? 'yes' : 'NO (needs Chrome on Android, https)';
+const hasGet = !!(bt && bt.getDevices);
+$('sGet').textContent = hasGet ? 'yes' : 'NO: turn on the two Chrome flags';
+pill('pBt', 'Bluetooth: ' + (bt ? (hasGet ? 'ok' : 'no memory') : 'missing'), bt ? (hasGet ? 'ok' : 'warn') : 'bad');
+async function listKnown() {
+  if (!hasGet) { $('sKnown').textContent = '–'; return []; }
+  try { const d = await bt.getDevices(); $('sKnown').textContent = d.length ? d.map((x) => x.name || '?').join(', ') : 'none yet'; return d; }
+  catch (e) { $('sKnown').textContent = 'error: ' + e.message; return []; }
+}
+
+// ---------------- Car link ----------------
+const UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e', TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const car = { dev: null, rx: null, up: false, hb: null, buf: '', q: Promise.resolve(), looping: false, lastUp: null, lastReset: null };
+function carSend(o) {
+  if (!car.up || !car.rx) return;
+  const data = new TextEncoder().encode(JSON.stringify(o) + '\n');
+  car.q = car.q.then(async () => { try { for (let i = 0; i < data.length; i += 20) await car.rx.writeValueWithoutResponse(data.slice(i, i + 20)); } catch (e) {} });
+}
+async function carOpen() {
+  const server = await car.dev.gatt.connect();
+  const svc = await server.getPrimaryService(UART);
+  car.rx = await svc.getCharacteristic(RX);
+  const tx = await svc.getCharacteristic(TX);
+  tx.removeEventListener('characteristicvaluechanged', carData);
+  tx.addEventListener('characteristicvaluechanged', carData);
+  await tx.startNotifications();
+  car.up = true;
+  clearInterval(car.hb); car.hb = setInterval(() => carSend({ c: 'hb' }), 400);
+  pill('pCar', 'car: ' + car.dev.name, 'ok');
+  log('logBt', 'car connected: ' + car.dev.name);
+  carSend({ c: 'speed', max: 1 });   // the page scales speed itself
+}
+function carGone() {
+  if (!car.up && car.looping) return;
+  car.up = false; clearInterval(car.hb); car.hb = null;
+  pill('pCar', 'car: reconnecting…', 'warn');
+  log('logBt', 'car disconnected');
+  if (load.on) { load.drops++; $('vDrops').textContent = load.drops; }
+  carLoop();
+}
+async function carLoop() {                    // one loop only, forever, while this page is open
+  if (car.looping) return; car.looping = true;
+  let wait = 1500;
+  while (!car.up) {
+    await sleep(wait);
+    try { log('logBt', 'car: trying…'); await carOpen(); } catch (e) { wait = Math.min(wait * 1.5, 6000); }
+  }
+  car.looping = false;
+}
+async function carConnect(pick) {
+  if (!bt) return;
+  try {
+    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && x.name.startsWith('RobotBuddy')); if (d) car.dev = d; }
+    if (!car.dev || pick) car.dev = await bt.requestDevice({ filters: [{ namePrefix: 'RobotBuddy' }], optionalServices: [UART] });
+    car.dev.removeEventListener('gattserverdisconnected', carGone);
+    car.dev.addEventListener('gattserverdisconnected', carGone);
+    await carOpen();
+    listKnown();
+  } catch (e) { log('logBt', 'car: ' + e.message); if (car.dev && !pick) carLoop(); }
+}
+function carData(e) {
+  car.buf += new TextDecoder().decode(e.target.value);
+  let nl;
+  while ((nl = car.buf.indexOf('\n')) >= 0) {
+    const line = car.buf.slice(0, nl).trim(); car.buf = car.buf.slice(nl + 1);
+    if (!line) continue;
+    let m; try { m = JSON.parse(line); } catch (err) { continue; }
+    if (m.t === 'dist') $('cDist').textContent = m.cm < 0 ? 'no echo' : m.cm + ' cm';
+    else if (m.t === 'floor') $('cFloor').textContent = `${m.l} / ${m.m} / ${m.r}`;
+    else if (m.t === 'lifted') { $('cLift').textContent = m.on ? 'YES' : 'no'; log('logCar', m.on ? 'picked up: wheels stopped' : 'put down'); }
+    else if (m.t === 'edge') log('logCar', 'TABLE EDGE: stopped and backed off');
+    else if (m.t === 'blocked') log('logCar', 'blocked (edge lockout or obstacle)');
+    else if (m.t === 'ir') irKey(m.k);
+    else if (m.t === 'servo') { const s = servos[m.ch]; if (s) s.pos.textContent = m.a + '°'; }
+    else if (m.t === 'hello') hello(m);
+  }
+}
+function hello(m) {
+  $('cFw').textContent = 'v' + m.fw; $('cReset').textContent = m.reset; $('cUp').textContent = m.up + ' s';
+  if (car.lastUp !== null && m.up < car.lastUp) {
+    log('logCar', 'BOARD RESET (' + m.reset + ')');
+    if (load.on) { load.resets++; $('vResets').textContent = load.resets; }
+  }
+  car.lastUp = m.up;
+  if (m.reset === 'BROWNOUT') log('logCar', 'last reset was a BROWNOUT: the 5 V supply dipped');
+  for (const s of m.servos || []) { const r = servos[s.ch]; if (r) r.fill(s); }
+}
+const irSeen = new Set();
+function irKey(k) { $('cIr').textContent = k; irSeen.add(k); $('irSeen').textContent = [...irSeen].join(' ') + `  (${irSeen.size}/17)`; log('logCar', 'remote: ' + k); }
+
+// ---------------- Drive ----------------
+let driveTimer = null;
+function holdDrive(l, r) {
+  const sp = +$('rSpeed').value;
+  const go = () => carSend({ c: 'drive', l: +(l * sp).toFixed(2), r: +(r * sp).toFixed(2), ms: 300 });
+  go(); clearInterval(driveTimer); driveTimer = setInterval(go, 200);
+}
+function release() { clearInterval(driveTimer); driveTimer = null; carSend({ c: 'stop' }); }
+document.querySelectorAll('[data-d]').forEach((b) => {
+  const [l, r] = b.dataset.d.split(',').map(Number);
+  b.addEventListener('pointerdown', (e) => { e.preventDefault(); holdDrive(l, r); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, release));
+});
+$('bStop').onclick = release;
+$('rSpeed').oninput = () => { $('vSpeed').textContent = $('rSpeed').value; carSend({ c: 'speed', max: 1 }); };
+const tune = () => { $('vKick').textContent = (+$('rKick').value).toFixed(2); $('vRun').textContent = (+$('rRun').value).toFixed(2); carSend({ c: 'tune', kick: +$('rKick').value, run: +$('rRun').value }); };
+$('rKick').oninput = tune; $('rRun').oninput = tune;
+$('cPush').onchange = () => carSend({ c: 'mode', push: $('cPush').checked ? 1 : 0 });
+
+// ---------------- Servos ----------------
+const servos = {};
+for (const [ch, label] of [['pan', 'Pan (25, ultrasonic)'], ['front', 'Front tool (26)'], ['rear', 'Rear tool (27)']]) {
+  const div = document.createElement('div');
+  div.innerHTML = `<div class="row"><b style="min-width:150px">${label}</b><span class="pos">–</span></div>
+    <div class="row"><input type="range" min="0" max="180" value="90" class="sl"> <span class="sv">90°</span></div>
+    <div class="row">Home <input type="number" class="h"> Min <input type="number" class="n"> Max <input type="number" class="x"> Up <input type="number" class="u"> <button class="grey sv2">Save</button></div><hr style="border-color:#333">`;
+  $('servoRows').appendChild(div);
+  const q = (c) => div.querySelector(c);
+  const r = { pos: q('.pos'), fill: (s) => { q('.h').value = s.home; q('.n').value = s.min; q('.x').value = s.max; q('.u').value = s.up > 900 ? '' : s.up; r.pos.textContent = s.a + '°'; q('.sl').value = s.a; q('.sv').textContent = s.a + '°'; } };
+  servos[ch] = r;
+  let pend = null;
+  q('.sl').oninput = () => { q('.sv').textContent = q('.sl').value + '°'; clearTimeout(pend); pend = setTimeout(() => carSend({ c: 'servo', ch, a: +q('.sl').value, spd: 60, hold: 1 }), 80); };
+  q('.sv2').onclick = () => {
+    const o = { c: 'cal', ch };
+    for (const [k, cls] of [['home', '.h'], ['min', '.n'], ['max', '.x'], ['up', '.u']]) { const v = q(cls).value; if (v !== '') o[k] = +v; else if (k === 'up') o.up = 999; }
+    carSend(o); log('logCar', 'saved ' + ch + ' limits');
+  };
+}
+
+// ---------------- V1 load test ----------------
+const load = { on: false, start: 0, drops: 0, resets: 0, timer: null };
+$('bLoad').onclick = () => {
+  if (!car.up) { alertLike('Connect the car first'); return; }
+  Object.assign(load, { on: true, start: Date.now(), drops: 0, resets: 0 });
+  $('vDrops').textContent = 0; $('vResets').textContent = 0; $('vResult').textContent = 'running…';
+  carSend({ c: 'loadtest', on: 1 });
+  clearInterval(load.timer);
+  load.timer = setInterval(() => {
+    const s = Math.floor((Date.now() - load.start) / 1000);
+    $('vTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 5:00`;
+    if (car.up) carSend({ c: 'loadtest', on: 1 });     // keeps it going after a reconnect
+    if (s >= 300) stopLoad(true);
+  }, 1000);
+};
+function stopLoad(done) {
+  clearInterval(load.timer); load.on = false; carSend({ c: 'loadtest', on: 0 });
+  if (done) {
+    const pass = load.drops === 0 && load.resets === 0;
+    $('vResult').textContent = pass ? 'PASS' : 'FAIL: add the capacitor and run again';
+    $('vResult').className = pass ? 'pill ok' : 'pill bad';
+  } else $('vResult').textContent = 'stopped';
+}
+$('bLoadStop').onclick = () => stopLoad(false);
+function alertLike(msg) { log('logCar', msg); }
+
+// ---------------- Turntable ----------------
+// Protocol worked out from its own app (Dec 2026): service 0xCE00, char 0xCE01, hello FF FC,
+// then 3-byte commands accepted only in this rolling order of 8 slots.
+const SVC = 0xce00, CHR = 0xce01, HELLO = [0xff, 0xfc];
+const SLOTS = [['a7106b', 'ccw'], ['0604b9', 'stop'], ['f9e834', 'cw'], ['26829e', 'cw'], ['72f4ad', 'cw'], ['e1882e', 'stop'], ['588a8a', 'stop'], ['7a9493', 'ccw']]
+  .map(([h, act]) => ({ bytes: Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16))), act }));
+const tt = { dev: null, chr: null, up: false, at: -1, moving: 'stop', q: Promise.resolve(), looping: false, lastMove: Date.now() };
+$('tFlip').checked = store.get('flip', true); $('tStuck').checked = store.get('stuck', false);
+$('tFlip').onchange = () => store.set('flip', $('tFlip').checked);
+$('tStuck').onchange = () => store.set('stuck', $('tStuck').checked);
+async function ttOpen() {
+  const server = tt.dev.gatt.connected ? tt.dev.gatt : await tt.dev.gatt.connect();
+  const svc = await server.getPrimaryService(SVC);
+  tt.chr = await svc.getCharacteristic(CHR);
+  try { await tt.chr.startNotifications(); } catch (e) {}
+  await tt.chr.writeValueWithResponse(Uint8Array.from(HELLO)); tt.at = -1; await sleep(60);
+  tt.up = true; tt.moving = '?';
+  pill('pTT', 'turntable: ' + tt.dev.name, 'ok'); log('logTT', 'turntable connected'); log('logBt', 'turntable connected');
+  await ttAct('stop', true);
+}
+function ttGone() {
+  if (!tt.up && tt.looping) return;
+  tt.up = false; tt.chr = null; pill('pTT', 'turntable: reconnecting…', 'warn');
+  const idleMin = ((Date.now() - tt.lastMove) / 60000).toFixed(1);
+  log('logTT', `turntable disconnected (idle ${idleMin} min before)`); log('logBt', 'turntable disconnected');
+  ttLoop();
+}
+async function ttLoop() {
+  if (tt.looping) return; tt.looping = true;
+  let wait = 2000;
+  while (!tt.up) { await sleep(wait); try { log('logBt', 'turntable: trying…'); await ttOpen(); } catch (e) { wait = Math.min(wait * 1.5, 8000); } }
+  tt.looping = false;
+}
+async function ttConnect(pick) {
+  if (!bt) return;
+  try {
+    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && /^QM-/i.test(x.name)); if (d) tt.dev = d; }
+    if (!tt.dev || pick) tt.dev = await bt.requestDevice({ filters: [{ namePrefix: 'QM-' }], optionalServices: [SVC] });
+    tt.dev.removeEventListener('gattserverdisconnected', ttGone);
+    tt.dev.addEventListener('gattserverdisconnected', ttGone);
+    await ttOpen(); listKnown();
+  } catch (e) { log('logBt', 'turntable: ' + e.message + ' (close Apai Genie and nRF Connect)'); if (tt.dev && !pick) ttLoop(); }
+}
+function cost(act, want) { if (act === want) return 0; if (want === 'stop') return act === 'stop' ? 0 : act === tt.moving ? 1 : 6; return act === 'stop' ? 2 : 6; }
+function plan(want) {
+  let best = null;
+  for (let j = tt.at + 1; j < SLOTS.length; j++) { if (SLOTS[j].act !== want) continue; let c = 0; for (let k = tt.at + 1; k < j; k++) c += 1 + cost(SLOTS[k].act, want); best = { reset: false, from: tt.at + 1, to: j, c }; break; }
+  for (let j = 0; j < SLOTS.length; j++) { if (SLOTS[j].act !== want) continue; let c = 2; for (let k = 0; k < j; k++) c += 1 + cost(SLOTS[k].act, want); if (!best || c < best.c) best = { reset: true, from: 0, to: j, c }; break; }
+  return best;
+}
+function ttAct(want, force = false) {
+  tt.q = tt.q.then(async () => {
+    if (!tt.up || !tt.chr) return;
+    if (tt.moving === want && !force) return;
+    const p = plan(want); if (!p) return;
+    try {
+      if (p.reset) {
+        if ($('tStuck').checked) { try { tt.dev.gatt.disconnect(); } catch (e) {} await sleep(300); const s = await tt.dev.gatt.connect(); tt.chr = await (await s.getPrimaryService(SVC)).getCharacteristic(CHR); }
+        await tt.chr.writeValueWithResponse(Uint8Array.from(HELLO)); tt.at = -1; await sleep(60);
+      }
+      for (let k = p.from; k <= p.to; k++) { await tt.chr.writeValueWithResponse(SLOTS[k].bytes); tt.at = k; }
+      tt.moving = want; tt.lastMove = Date.now();
+    } catch (e) { log('logTT', 'command dropped: ' + e.message); }
+  });
+  return tt.q;
+}
+const dir = (x) => ((x > 0) !== $('tFlip').checked ? 'cw' : 'ccw');
+const ttSpin = (x) => ttAct(dir(x)), ttStop = () => ttAct('stop');
+$('tL').onclick = () => ttSpin(-1); $('tR').onclick = () => ttSpin(1); $('tS').onclick = ttStop;
+setInterval(() => { $('vIdle').textContent = tt.up ? ((Date.now() - tt.lastMove) / 60000).toFixed(1) + ' min' : '–'; }, 2000);
+
+// Heading from the gyroscope: rotation rate projected on gravity, added up over time.
+let heading = 0, lastT = null, grav = [0, 0, 9.8], rate = 0, rateAvg = 0;
+window.addEventListener('devicemotion', (e) => {
+  const g = e.accelerationIncludingGravity; if (g && g.x !== null) grav = grav.map((v, i) => v * 0.9 + [g.x, g.y, g.z][i] * 0.1);
+  const r = e.rotationRate; if (!r || r.alpha === null) return;
+  const t = e.timeStamp; if (lastT === null) { lastT = t; return; }
+  const dt = Math.min((t - lastT) / 1000, 0.1); lastT = t;
+  const n = Math.hypot(...grav) || 1;
+  // rotationRate: alpha about z, beta about x, gamma about y (deg/s). Yaw = component along gravity.
+  const yawRate = (r.beta * grav[0] + r.gamma * grav[1] + r.alpha * grav[2]) / n;
+  rate = yawRate; heading += yawRate * dt;
+  if (Math.abs(yawRate) > 5) rateAvg = rateAvg * 0.95 + Math.abs(yawRate) * 0.05;
+  tilt(grav, n);
+});
+setInterval(() => { $('vHead').textContent = heading.toFixed(0) + '°'; $('vRate').textContent = rateAvg ? rateAvg.toFixed(0) + '°/s when turning' : '–'; }, 150);
+$('bZero').onclick = () => { heading = 0; log('logTT', 'forward set to 0°'); };
+$('bN1').onclick = async () => {
+  if (!tt.up) { log('logTT', 'connect the turntable first'); return; }
+  log('logTT', 'N1: 10 random turns');
+  let learn = 0;                                              // which way a "right" turn moves the gyro heading
+  for (let i = 0; i < 10; i++) {
+    const x = Math.random() < 0.5 ? -1 : 1, before = heading;
+    await ttSpin(x); await sleep(300 + Math.random() * 1200); await ttStop(); await sleep(500);
+    learn += Math.sign(heading - before) * x;
+  }
+  const sgn = learn >= 0 ? 1 : -1;
+  log('logTT', `after turns: ${heading.toFixed(0)}°, turning back`);
+  const startT = Date.now();
+  while (Math.abs(heading) > 6 && Date.now() - startT < 20000) {
+    await ttSpin(heading > 0 ? -sgn : sgn);
+    const before = heading; await sleep(Math.min(400, Math.abs(heading) / Math.max(rateAvg, 20) * 1000)); await ttStop(); await sleep(350);
+    if (Math.abs(heading) > Math.abs(before) + 3) { log('logTT', 'turned away from forward: the gyro reading is off, tell Claude'); break; }
+  }
+  log('logTT', `N1 done: gyro says ${heading.toFixed(0)}°. Pass if the phone faces within ~15° of straight ahead.`);
+};
+
+// ---------------- H2 camera ----------------
+function tilt(g, n) {
+  // Phone upright in landscape: gravity mostly along the phone's long axis (x). Pitch = tilt of the screen away from vertical.
+  const pitch = Math.atan2(g[2], Math.hypot(g[0], g[1])) * 180 / Math.PI;   // + = screen tilted up = selfie camera looks up
+  $('vTilt').textContent = Math.abs(pitch) < 0.5 ? 'level' : `${Math.abs(pitch).toFixed(1)}° ${pitch > 0 ? 'up' : 'down'}`;
+}
+let video = $('cam'), ov = $('overlay'), faceapi = null, camOn = false;
+$('bCam').onclick = async () => {
+  if (camOn) return;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, aspectRatio: { ideal: 4 / 3 } }, audio: false });
+    video.srcObject = s; await video.play(); camOn = true;
+    $('vStream').textContent = `${video.videoWidth} × ${video.videoHeight}` + (Math.abs(video.videoWidth / video.videoHeight - 4 / 3) < 0.02 ? ' (4:3, good)' : ' (NOT 4:3: tell Claude)');
+    faceapi = await import('../vendor/face-api/face-api.esm.js');
+    await faceapi.tf.setBackend('webgl').catch(() => faceapi.tf.setBackend('cpu'));
+    await faceapi.tf.ready();
+    await faceapi.nets.tinyFaceDetector.loadFromUri('../vendor/face-api/model');
+    faceLoop();
+  } catch (e) { $('vStream').textContent = 'camera error: ' + e.message; }
+};
+async function faceLoop() {
+  const ctx = ov.getContext('2d');
+  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 });
+  while (camOn) {
+    ov.width = video.videoWidth; ov.height = video.videoHeight;
+    ctx.clearRect(0, 0, ov.width, ov.height);
+    ctx.strokeStyle = '#4c4'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, ov.height - 2); ctx.lineTo(ov.width, ov.height - 2); ctx.stroke();
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(ov.width / 2, 0); ctx.lineTo(ov.width / 2, ov.height); ctx.moveTo(0, ov.height / 2); ctx.lineTo(ov.width, ov.height / 2); ctx.stroke();
+    try {
+      const f = await faceapi.detectSingleFace(video, opts);
+      if (f) { const b = f.box; ctx.strokeStyle = '#ff0'; ctx.lineWidth = 3; ctx.strokeRect(b.x, b.y, b.width, b.height); $('vFace').textContent = `detected, ${Math.round(b.width)} px wide (score ${f.score.toFixed(2)})`; }
+      else $('vFace').textContent = 'none';
+    } catch (e) { $('vFace').textContent = 'detector error: ' + e.message; }
+    await sleep(200);
+  }
+}
+$('bShot').onclick = () => {
+  if (!camOn) return;
+  const c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(video, 0, 0); x.drawImage(ov, 0, 0);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, c.width, 28); x.fillStyle = '#fff'; x.font = '18px sans-serif';
+  x.fillText(`tilt ${$('vTilt').textContent} · face ${$('vFace').textContent}`, 8, 20);
+  const a = document.createElement('a'); a.href = c.toDataURL('image/jpeg', 0.85); a.download = `h2-${$('vTilt').textContent.replace(/[^0-9a-z.]+/gi, '_')}.jpg`; a.click();
+};
+
+// ---------------- Start ----------------
+$('bCar').onclick = () => carConnect(true);
+$('bTT').onclick = () => ttConnect(true);
+$('bReload').onclick = () => location.reload();
+(async () => {
+  const known = await listKnown();
+  if (known.some((d) => d.name && d.name.startsWith('RobotBuddy'))) { log('logBt', 'S1: car remembered, reconnecting without a picker…'); carConnect(false); }
+  if (known.some((d) => d.name && /^QM-/i.test(d.name))) { log('logBt', 'S1: turntable remembered, reconnecting without a picker…'); ttConnect(false); }
+  if (hasGet && !known.length) log('logBt', 'nothing remembered yet: tap Connect car and Connect turntable');
+})();
+</script>
+</body>
+</html>
