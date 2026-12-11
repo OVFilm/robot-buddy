@@ -426,7 +426,8 @@ window.addEventListener('devicemotion', (e) => {
   if (Math.abs(yawRate) > 5) rateAvg = rateAvg * 0.95 + Math.abs(yawRate) * 0.05;
   tilt(grav, n);
 });
-setInterval(() => { $('vHead').textContent = heading.toFixed(0) + '°'; $('vRate').textContent = rateAvg ? rateAvg.toFixed(0) + '°/s when turning' : '–'; }, 150);
+const wrap = (h) => ((h % 360) + 540) % 360 - 180;
+setInterval(() => { $('vHead').textContent = `${wrap(heading).toFixed(0)}°  (total ${heading.toFixed(0)}°)`; $('vRate').textContent = rateAvg ? rateAvg.toFixed(0) + '°/s when turning' : '–'; }, 150);
 $('bZero').onclick = () => { heading = 0; log('logTT', 'forward set to 0°'); };
 $('bN1').onclick = async () => {
   if (!tt.up) { log('logTT', 'connect the turntable first'); return; }
@@ -438,14 +439,23 @@ $('bN1').onclick = async () => {
     learn += Math.sign(heading - before) * x;
   }
   const sgn = learn >= 0 ? 1 : -1;
-  log('logTT', `after turns: ${heading.toFixed(0)}°, turning back`);
-  const startT = Date.now();
-  while (Math.abs(heading) > 6 && Date.now() - startT < 20000) {
-    await ttSpin(heading > 0 ? -sgn : sgn);
-    const before = heading; await sleep(Math.min(400, Math.abs(heading) / Math.max(rateAvg, 20) * 1000)); await ttStop(); await sleep(350);
-    if (Math.abs(heading) > Math.abs(before) + 3) { log('logTT', 'turned away from forward: the gyro reading is off, tell Claude'); break; }
+  log('logTT', `after turns: ${wrap(heading).toFixed(0)}° from forward (total ${heading.toFixed(0)}°), turning back the short way`);
+  // Two passes: a continuous turn that stops early to allow for the stop lag, then one small correction.
+  for (let pass = 0; pass < 3 && Math.abs(wrap(heading)) > 8; pass++) {
+    const err = wrap(heading);
+    const x = err > 0 ? -sgn : sgn;
+    const lead = Math.max(rateAvg, 20) * 0.25;                 // degrees it keeps turning after "stop" (~0.25 s)
+    await ttSpin(x);
+    const tEnd = Date.now() + 15000;
+    while (Date.now() < tEnd) {
+      const e = wrap(heading);
+      if (Math.abs(e) <= lead || Math.sign(e) !== Math.sign(err)) break;
+      await sleep(20);
+    }
+    await ttStop(); await sleep(800);
+    log('logTT', `pass ${pass + 1}: now ${wrap(heading).toFixed(0)}° from forward`);
   }
-  log('logTT', `N1 done: gyro says ${heading.toFixed(0)}°. Pass if the phone faces within ~15° of straight ahead.`);
+  log('logTT', `N1 done: gyro says ${wrap(heading).toFixed(0)}° from forward. Look at the phone: pass if it really faces within ~15° of straight ahead. If the phone and this number disagree, the gyro scale is off: tell Claude both.`);
 };
 
 // ---------------- H2 camera ----------------
