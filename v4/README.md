@@ -18,7 +18,7 @@ The test page (calibration and hardware tests) is at `v4/test.html`.
 | 1 / 2 | blade up / blade down (push mode on) | "boop?" |
 | 3 | back away 10 cm (blade) or dump (trailer) | "boop?" |
 | 4 | dance | dance |
-| 5 / 6 / 7 | "boop?" (creature games) | Peekaboo / Follow my hand / Red light green light |
+| 5 / 6 / 7 / 8 | "boop?" (creature games) | Peekaboo / Follow my hand / Red light green light / Freeze dance |
 | 9 | goodnight / wake | goodnight / wake |
 | 0 | show my friends | show my friends |
 | * / # | tool is the blade / the trailer | same |
@@ -32,3 +32,13 @@ PIN (**2512** until you change it). It opens on the start checklist. First-time 
 1. Connect car, Connect turntable (once; after that they reconnect by themselves).
 2. Put the phone on the turntable at its 20° angle, facing forward: **set dock angle**, then **Head faces forward now**.
 3. Blade limits come from the test page (front servo: Home = down on its stop, Up = raised).
+
+## Background senses and memory (ported from the earlier build)
+- **Voice:** the earlier build's R2-style droid voice (one recognisable voice, shaped by mood).
+- **Antics:** sneezes, hiccups, tail chases, zoomies, fainting, singing, peeking out, when left alone.
+- **Hearing (loudness only, never words):** two claps = "you called?"; a loud bang startles him; music playing makes him dance along. His own sounds are ignored.
+- **Battery = food:** at 20% he's hungry and asks to be plugged in; charging = munching; full = burp. Docked, wheels and turntable stay still while charging.
+- **Light:** a hand over the camera = mini peekaboo; a dark room = he dozes off.
+- **Day:** bedtime and wake-up times (parent menu); asleep at bedtime, wakes himself in the morning; dozes after 10 minutes alone.
+- **Memory:** days together and a friendship level (friends at 3 days, good friends at 10, best friends at 25), a big welcome after hours apart, milestones (7, 14, 30… days), favourite game (suggested when he's bored), best scores.
+- **Faces:** teach Kaleb's face (and family) in the parent menu. Until then, any face counts as Kaleb. Unknown faces make him a bit shy.

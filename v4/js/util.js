@@ -26,7 +26,8 @@ const DEFAULTS = {
   dockPitch: -20,                // phone angle on the turntable (degrees, - = looking down); set from the parent menu
   edgeStop: true, startle: true,
   driveSpeed: 0.8, pushSpeed: 0.6,
-  bedtime: '19:30',
+  bedtime: '19:30', wakeTime: '07:00', danceToMusic: true,
+  kidName: 'Kaleb',
 };
 export const settings = { ...DEFAULTS, ...store.get('settings', {}) };
 export function saveSettings(patch) { Object.assign(settings, patch); store.set('settings', settings); bus.emit('settings', settings); }

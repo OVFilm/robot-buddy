@@ -10,9 +10,11 @@ import { tt, spin, stopSpin, faceForward, setForward, glance } from './turntable
 import { motion, atDockAngle } from './motion.js';
 import { cam, startCamera, stopCamera, seesFace } from './camera.js';
 import { card, clearCard, status, light, dot, burst, clearAll } from './hud.js';
+import { ears, startEars, stopEars, battery, startBattery, isBedtime, partOfDay } from './senses.js';
+import { L, seenKaleb, daysTogether, played, favourite } from './life.js';
 import { mind, tickMind, feed, feel, restingExpression, wants, moodForChatter } from './mind.js';
 
-export const state = { place: 'creature', asleep: false, activity: null, started: false, bladeUp: false };
+export const state = { place: 'creature', asleep: false, napping: false, bedtime: false, activity: null, started: false, bladeUp: false };
 let eyes = null;
 
 // ---------------- The arbiter ----------------
@@ -40,7 +42,7 @@ export const idle = () => !current;
 function busy() { eyes.act('shiver', 0.25); SFX.busy(); }
 
 // Talk: droid babble with the eyes "talking".
-async function say(mood = moodForChatter(), n = 0) { const ms = chatter(mood, n); eyes.setTalking(true); await sleep(ms); eyes.setTalking(false); }
+async function say(mood = moodForChatter()) { const ms = chatter(mood); eyes.setTalking(true); await sleep(ms); eyes.setTalking(false); }
 // Rest the face on the current mood.
 export function settle() {
   if (state.asleep) { eyes.set('asleep'); return; }
@@ -145,6 +147,7 @@ function onKey(k) {
   if (k === '5') return peekaboo();
   if (k === '6') return followHand();
   if (k === '7') return redLight();
+  if (k === '8') return freezeDance();
   return notThisBody('key ' + k, 'car');
 }
 export const press = onKey;   // the picture menu sends the same keys
@@ -203,9 +206,12 @@ bus.on('shaken', () => {
 
 // ---------------- Touch ----------------
 // While a game is on, touching the screen is part of the game, not a new request.
-const GAMES = new Set(['peekaboo', 'follow', 'red light', 'dance', 'show friends']);
+const GAMES = new Set(['peekaboo', 'follow', 'red light', 'freeze', 'dance', 'show friends']);
 const inGame = () => current && GAMES.has(current.name);
 export function onTap(x, y) {
+  if (state.asleep && state.bedtime && isBedtime()) {   // bedtime: a sleepy peek, then back to sleep
+    return run('sleepy peek', 40, async (c) => { eyes.set('sleepy'); SFX.yawn(); await c.wait(1500); eyes.set('asleep'); });
+  }
   if (state.asleep) return wakeUp();
   if (inGame()) { eyes.doBlink(); bus.emit('tap', { x, y }); return; }
   run('tap', 40, async (c) => {
@@ -278,6 +284,7 @@ function peekaboo() {
         eyes.set('surprised'); eyes.act('bounce', 0.5); burst('BOO!'); SFX.surprise(); await c.wait(400);
         eyes.set('laugh'); SFX.giggle(); await c.wait(1300); eyes.set('happy');
       }
+      played('peekaboo', stars);
       if (stars >= GOAL) { eyes.set('joy'); burst('🎉'); SFX.tada(); await card('🏆', 'You win Peekaboo!', 2500); }
       else { eyes.set('sad'); SFX.sad(); await card('👋', 'All done. Press 5 to play again', 2200); }
     } finally { if (!c.cancelled) { status(null); clearCard(); eyes.endAct(); } }
@@ -305,7 +312,7 @@ function followHand() {
         }
         await c.wait(100);
       }
-      dot(null);
+      dot(null); played('follow', stars);
       if (stars >= GOAL) { eyes.set('joy'); burst('⭐'); SFX.tada(); await card('🏆', 'Great waving!', 2200); }
       else { eyes.set('happy'); SFX.chirp(); await card('👋', 'All done. Press 6 to play again', 2000); }
     } finally { if (!c.cancelled) { status(null); dot(null); clearCard(); } }
@@ -330,8 +337,8 @@ function redLight() {
         if (kalebWon) break;
         // RED: he spins round and watches for movement.
         light('red'); eyes.endAct(); eyes.set('focused', 'exclaim'); SFX.surprise(); await c.wait(600);   // a moment to freeze
-        const r = Date.now() + 2500; let caught = false;
-        while (Date.now() < r && !kalebWon) { if (cam.movement > 0.06) { caught = true; break; } await c.wait(100); }
+        const r = Date.now() + 2500; let caught = false, limit = movementLimit(await baseline(c));
+        while (Date.now() < r && !kalebWon) { if (cam.movement > limit) { caught = true; break; } await c.wait(100); }
         if (caught) {
           caughtCount++; eyes.set('laugh'); SFX.giggle();
           await card('😆', 'I saw you move! Go back to the start', 2600);
@@ -339,10 +346,43 @@ function redLight() {
         } else if (!kalebWon) { eyes.set('curious'); SFX.question(); await c.wait(600); }
         feed('play', 0.02);
       }
-      light(null); eyes.endAct();
+      light(null); eyes.endAct(); played('red light');
       if (kalebWon) { eyes.set('surprised'); SFX.surprise(); await c.wait(300); eyes.set('joy'); burst('🎉'); SFX.tada(); feed('play', 0.08); await card('🏆', 'You got me! You win!', 2600); }
       else { eyes.set('happy'); await card('👋', 'Time is up. Press 7 to play again', 2200); }
     } finally { off(); if (!c.cancelled) { light(null); status(null); clearCard(); eyes.endAct(); } }
+  });
+}
+
+
+// How much the picture changes when nobody is trying to move (camera noise, a TV): the limit for "moved".
+async function baseline(c) { let b = 0; for (let i = 0; i < 4; i++) { b += cam.movement; await c.wait(100); } return b / 4; }
+const movementLimit = (base) => Math.max(0.03, base * 2.5);
+
+// Freeze dance (from the earlier build): dance while the music plays, freeze when it stops.
+function freezeDance() {
+  if (!needCamera('freeze dance')) return;
+  return run('freeze', 40, async (c) => {
+    const ROUNDS = 5; let good = 0, stopMusic = null;
+    try {
+      eyes.set('joy'); SFX.happy();
+      await card('🧊', 'Freeze dance! Dance when the music plays. FREEZE when it stops!', 3800);
+      status('🧊', 0, ROUNDS);
+      for (let round = 0; round < ROUNDS; round++) {
+        stopMusic = music(132); eyes.set('joy', 'music'); card('💃', '', 1200);
+        const len = rand(5000, 10000), t0 = Date.now();
+        while (Date.now() - t0 < len) { eyes.act(pick(['bounce', 'zoom']), 1.4); await c.wait(1400); }
+        stopMusic(); stopMusic = null; eyes.endAct();
+        eyes.set('surprised', 'exclaim'); burst('🧊'); SFX.surprise(); await c.wait(600);
+        const limit = movementLimit(await baseline(c));
+        eyes.set('focused'); let moved = false; const f0 = Date.now();
+        while (Date.now() - f0 < 3000) { if (cam.movement > limit) { moved = true; break; } await c.wait(100); }
+        if (moved) { eyes.set('laugh'); SFX.giggle(); await card('😆', 'You moved!', 1800); }
+        else { good++; status('🧊', good, ROUNDS); eyes.set('proud'); SFX.ding(); await card('⭐', 'Great freezing!', 1500); }
+      }
+      const best = played('freeze', good);
+      eyes.set('joy'); burst('🎉'); SFX.tada();
+      await card('🏆', best && good > 1 ? `New best: ${good} freezes!` : `${good} great freezes!`, 2800);
+    } finally { if (stopMusic) stopMusic(); if (!c.cancelled) { status(null); clearCard(); eyes.endAct(); } }
   });
 }
 
@@ -368,7 +408,7 @@ function dance() {
       stopMusic(); if (!c.cancelled) status(null);
       if (docked) { stop(); await stopSpin(); faceForward(); if (settings.tool === 'blade') state.bladeUp ? bladeUp() : bladeDown(true); }
     }
-    feed('play', 0.08); feed('energy', -0.02); eyes.set('happy'); SFX.tada(); await c.wait(900);
+    played('dance'); feed('play', 0.08); feed('energy', -0.02); eyes.set('happy'); SFX.tada(); await c.wait(900);
   });
 }
 function showFriends() {
@@ -383,45 +423,157 @@ function showFriends() {
   });
 }
 function goodnightOrWake() { return state.asleep ? wakeUp() : goodnight(); }
-function goodnight() {
-  return run('goodnight', 40, async (c) => {
+// nap = a doze on his own (camera stays on so Kaleb showing up wakes him); otherwise bedtime sleep.
+function goodnight({ nap = false, bedtime = false } = {}) {
+  return run(nap ? 'nap' : 'goodnight', nap ? 10 : 40, async (c) => {
     stop(); stopSpin(); send({ c: 'relax' });
-    eyes.set('sleepy'); SFX.yawn(); card('🌙', 'Goodnight! Press 9 or tap me to wake me up', 3000); await c.wait(1300);
-    await say('sad', 2); await c.wait(1500); eyes.set('asleep'); SFX.sleep();
-    state.asleep = true; stopCamera(); eyes.setDim(0.35); log('asleep');
+    eyes.set('sleepy'); SFX.yawn();
+    if (!nap) card('🌙', bedtime ? 'Bedtime! Goodnight. Tap me if you need me' : 'Goodnight! Press 9 or tap me to wake me up', 3000);
+    await c.wait(1300); await say('sleepy'); await c.wait(nap ? 300 : 1500);
+    eyes.set('asleep'); SFX.sleep();
+    state.asleep = true; state.napping = nap; state.bedtime = bedtime; eyes.setDim(nap ? 0.5 : 0.3);
+    if (!nap) { stopCamera(); stopEars(); }
+    log(nap ? 'napping' : 'asleep');
   });
 }
-function wakeUp() {
-  state.asleep = false; eyes.setDim(1); log('awake');
+function wakeUp({ morning = false } = {}) {
+  const wasBedtime = state.bedtime;
+  state.asleep = false; state.napping = false; state.bedtime = false; eyes.setDim(1); log('awake');
   if (state.place === 'creature') startCamera();
+  startEars();
   return run('wake', 60, async (c) => {
-    eyes.set('sleepy'); SFX.yawn(); card('☀️', '', 1500); await c.wait(900); eyes.set('happy'); SFX.wake(); eyes.act('bounce', 0.5); await c.wait(700); await say('happy', 3);
+    eyes.set('sleepy'); SFX.yawn(); await c.wait(900);
+    if (morning || wasBedtime) card('☀️', 'Good morning!', 2200);
+    eyes.set('happy'); SFX.wake(); eyes.act('bounce', 0.5); await c.wait(700); await say('happy');
   });
 }
 
-// ---------------- Scrappy's own ideas (when nothing else is going on) ----------------
-let lastIdea = Date.now(), lastFaceHello = 0;
-bus.on('faceAppeared', () => {
-  if (state.asleep || state.place !== 'creature' || !idle() || Date.now() - lastFaceHello < 60000) return;
-  lastFaceHello = Date.now();
-  run('hello', 10, async (c) => { eyes.set('surprised'); await c.wait(250); eyes.set('happy'); await say('happy', 4); feed('affection', 0.03); });
+// ---------------- Antics: little things he does on his own (ported from the earlier droid.js) ----------------
+const ANTICS = {
+  async sneeze(c) { eyes.set('surprised'); await say('curious'); eyes.act('shiver', 0.6); await c.wait(500); eyes.act('bounce', 0.6); await c.wait(SFX.sneeze()); eyes.set('laugh'); await c.wait(SFX.giggle()); },
+  async tailChase(c) { eyes.set('joy'); SFX.wheee(); eyes.act('tail', 2.8); await c.wait(2900); eyes.set('dizzy'); await c.wait(SFX.whoa()); eyes.act('shiver', 0.8); await c.wait(800); },
+  async zoomies(c) { eyes.set('joy'); eyes.act('zoom', 3.2); SFX.zoom(); await c.wait(900); SFX.wheee(); await c.wait(2300); eyes.set('happy'); await say('excited'); },
+  async hiccups(c) { eyes.set('surprised'); for (let i = 0; i < 4; i++) { SFX.hiccup(); eyes.act('bounce', 0.25); await c.wait(rand(700, 1300)); } eyes.set('laugh'); await c.wait(SFX.giggle()); },
+  async sing(c) { eyes.set('happy', 'music'); await c.wait(SFX.sing()); if (Math.random() < 0.5) await c.wait(SFX.sing()); eyes.set('happy'); },
+  async faint(c) { eyes.set('scared'); await say('scared'); eyes.set('dizzy'); eyes.act('faint', 3.2, { dir: pick([1, -1]) }); await c.wait(500); await c.wait(SFX.thud()); await c.wait(2300); eyes.act('bounce', 0.6); await c.wait(SFX.boing()); eyes.set('laugh'); await c.wait(SFX.giggle()); },
+  async lookAround(c) { eyes.set('curious', 'question'); eyes.autoGaze = false; eyes.look(-0.9, 0); await c.wait(700); await say('curious'); eyes.look(0.9, 0); await c.wait(900); eyes.look(0, 0); eyes.set('happy'); },
+  async peekEdge(c) { eyes.act('hide', 1.6); SFX.zoom(); await c.wait(1600); eyes.endAct(); eyes.set('surprised'); await c.wait(SFX.boing()); eyes.set('laugh'); await c.wait(SFX.giggle()); },
+  async wiggle(c) { eyes.set('joy'); eyes.act('bounce', 1.6); SFX.trill(); await c.wait(1600); eyes.set('happy'); },
+  async raspberry(c) { if (!seesFace()) return ANTICS.sing(c); eyes.set('wink'); await c.wait(SFX.raspberry()); eyes.set('laugh'); await c.wait(SFX.giggle()); },
+};
+const ANTIC_WEIGHTS = [['sneeze', 2], ['tailChase', 2], ['zoomies', 2], ['hiccups', 1], ['sing', 2], ['faint', 1], ['raspberry', 1], ['lookAround', 2], ['peekEdge', 2], ['wiggle', 2]];
+function pickAntic() { const total = ANTIC_WEIGHTS.reduce((s, [, w]) => s + w, 0); let r = Math.random() * total; for (const [k, w] of ANTIC_WEIGHTS) { r -= w; if (r <= 0) return k; } return 'sing'; }
+
+// ---------------- Noticing Kaleb ----------------
+let lastInteract = Date.now(), lastHello = 0, lastHungry = 0;
+const touched = () => { lastInteract = Date.now(); };
+bus.on('tap', touched); bus.on('ir', touched);
+const isKaleb = (who) => who === settings.kidName || (!L.faces.length && who === null);   // until faces are taught, any face counts as Kaleb
+bus.on('faceAppeared', (who) => {
+  touched();
+  if (state.place !== 'creature') return;
+  if (state.asleep) { if (state.napping) wakeUp(); return; }
+  if (!idle() && current.prio >= 40) return;
+  if (isKaleb(who)) {
+    const s = seenKaleb();
+    if (s.levelUp) return run('friends', 60, async (c) => {
+      eyes.set('love'); await say('love'); await card(s.levelUp.icon, `${settings.kidName} and ${settings.name}: ${s.levelUp.name}!`, 3200); eyes.set('joy'); SFX.tada(); burst('💖'); await c.wait(1200);
+    });
+    const n = daysTogether();
+    if (s.firstToday && [7, 14, 30, 50, 100, 365].includes(n)) return run('milestone', 60, async (c) => { eyes.set('joy'); burst('🎉'); SFX.tada(); await card('🎂', `${n} days together!`, 3200); });
+    if (s.awayMs > 3 * 3600e3) return run('welcome back', 60, async (c) => {
+      // Gone for hours (school, a trip): the big welcome.
+      eyes.set('surprised'); SFX.surprise(); await c.wait(400);
+      eyes.set('joy'); eyes.act('bounce', 1.5); burst(s.firstToday && partOfDay() === 'morning' ? '☀️' : '🤗'); await say('excited'); await c.wait(300); await say('happy');
+      eyes.set('love'); SFX.purr(); feed('affection', 0.1); await c.wait(1500);
+    });
+    if (s.awayMs > 2 * 60e3 && Date.now() - lastHello > 60000) { lastHello = Date.now(); return run('hello', 10, async (c) => { eyes.set('happy'); eyes.act('bounce', 0.5); await say('hello'); feed('affection', 0.03); }); }
+    return;
+  }
+  if (who) return run('hello family', 10, async (c) => { eyes.set('happy'); await say('hello'); await c.wait(400); });
+  // Someone he doesn't know: a bit shy.
+  run('shy', 10, async (c) => { eyes.set('curious'); eyes.autoGaze = false; eyes.look(0.7, 0.3); SFX.question(); await c.wait(1500); eyes.look(0, 0); eyes.set('neutral'); });
 });
+
+// ---------------- Hearing, battery, light ----------------
+bus.on('doubleClap', () => {
+  touched();
+  if (state.asleep) { if (!state.bedtime) wakeUp(); return; }
+  run('you called?', 40, async (c) => { eyes.set('surprised'); SFX.surprise(); await c.wait(300); eyes.set('curious', 'question'); eyes.look(0, 0); await say(state.place === 'docked' ? 'ok' : 'question'); if (state.place === 'docked') SFX.horn(); });
+});
+bus.on('loud', () => {
+  if (state.asleep && !state.napping) return;
+  if (state.asleep) { wakeUp(); return; }
+  run('startled', 60, async (c) => { eyes.set('scared'); SFX.scared(); eyes.act('shiver', 0.6); await c.wait(1100); eyes.set('curious'); await c.wait(600); eyes.set('happy'); SFX.chirp(); });
+});
+bus.on('music', (on) => {
+  if (!on || state.asleep || !settings.danceToMusic) return;
+  if (!idle() && current.prio >= 40) return;
+  run('dance along', 30, async (c) => {
+    eyes.set('joy', 'music'); burst('🎵');
+    const end = Date.now() + 90000;
+    while (ears.music && Date.now() < end) { eyes.act(pick(['bounce', 'bounce', 'shiver']), 0.6); eyes.look(Math.random() < 0.5 ? -0.6 : 0.6, -0.2); await c.wait(550); }
+    feed('play', 0.04); eyes.set('happy'); SFX.happy();
+  });
+});
+function hungryNow() {
+  if (state.asleep || Date.now() - lastHungry < 5 * 60e3) return;
+  lastHungry = Date.now();
+  run('hungry', 40, async (c) => { eyes.set('hungry'); await say('sad'); await card('🔌', 'I\'m hungry! Plug me in to feed me', 3500); });
+}
+bus.on('hungry', hungryNow);
+bus.on('charging', (on) => {
+  if (on) {
+    // Plugged in: munching. On the car, the wheels and turntable stay still while he eats.
+    if (state.place === 'docked') { stop(); stopSpin(); lockArrows(true); }
+    run('eating', 60, async (c) => { eyes.set('happy'); card('😋', '', 1800); for (let i = 0; i < 3; i++) { await c.wait(SFX.munch()); eyes.act('bounce', 0.3); await c.wait(250); } eyes.set('love'); SFX.purr(); await c.wait(900); });
+  } else {
+    if (state.place === 'docked') lockArrows(false);
+    if (!state.asleep) run('unplugged', 40, async (c) => { eyes.set('happy'); await say('ok'); await c.wait(300); });
+  }
+});
+bus.on('full', () => { if (!state.asleep) run('full', 40, async (c) => { eyes.set('happy'); await c.wait(SFX.burp()); eyes.set('laugh'); SFX.giggle(); await card('🔋', 'I\'m full!', 2200); }); });
+bus.on('covered', () => {
+  if (state.asleep || state.place !== 'creature' || !idle()) return;
+  run('covered', 30, async (c) => { eyes.set('scared'); SFX.uhoh(); const t = Date.now(); while (cam.covered && Date.now() - t < 10000) await c.wait(100); if (!cam.covered) { eyes.set('surprised'); SFX.surprise(); await c.wait(300); eyes.set('laugh'); SFX.giggle(); } });
+});
+bus.on('dark', () => { if (!state.asleep && idle() && state.place === 'creature') goodnight({ nap: !isBedtime(), bedtime: isBedtime() }); });
+
+// ---------------- Scrappy's own ideas (when nothing else is going on) ----------------
+let lastIdea = Date.now();
 function ideaStep() {
+  // Morning: wake on his own at wake-up time if he went to bed at bedtime.
+  if (state.asleep && state.bedtime && !isBedtime()) { wakeUp({ morning: true }); return; }
   if (state.asleep || !idle()) return;
+  const alone = Date.now() - lastInteract;
+  // Bedtime: settle down once nobody has played for a couple of minutes.
+  if (isBedtime() && alone > 120000 && state.place === 'creature') { goodnight({ bedtime: true }); return; }
+  // All alone for ages: doze off (a face, touch, clap or key wakes him).
+  if (alone > 10 * 60000 && state.place === 'creature') { goodnight({ nap: true }); return; }
   // Eyes follow Kaleb's face when he's in view (creature only: docked the camera looks at the floor).
   if (state.place === 'creature' && seesFace()) { eyes.autoGaze = false; eyes.look((cam.face.x - 0.5) * 2, (cam.face.y - 0.5) * 1.6); }
   else if (state.place === 'creature') eyes.autoGaze = true;
-  if (Date.now() - lastIdea < rand(25000, 50000)) return;
+  if (battery.known && !battery.charging && battery.level <= 0.2) hungryNow();
+  if (Date.now() - lastIdea < (alone > 3 * 60000 ? rand(60000, 120000) : rand(20000, 45000))) return;
   lastIdea = Date.now();
   const w = wants();
   if (state.place === 'creature') {
-    if (w === 'pets') return run('wants pets', 10, async (c) => { eyes.set('sad'); card('🤚', 'Pet me? Stroke my face', 3000); await say('sad', 3); await c.wait(2000); settle(); });
-    if (w === 'play') return run('wants play', 10, async (c) => { eyes.set('bored'); SFX.yawn(); await c.wait(900); eyes.set('curious', 'question'); SFX.question(); await card('🎲', 'Play with me? Hold the circle for games', 3200); });
+    if (w === 'pets') return run('wants pets', 10, async (c) => { eyes.set('sad'); card('🤚', 'Pet me? Stroke my face', 3000); await say('sad'); await c.wait(2000); settle(); });
+    if (w === 'play') {
+      const fav = favourite(), pic = { peekaboo: ['🙈', '5'], follow: ['✋', '6'], 'red light': ['🚦', '7'], freeze: ['🧊', '8'], dance: ['🎵', '4'] }[fav];
+      return run('wants play', 10, async (c) => { eyes.set('bored'); SFX.yawn(); await c.wait(900); eyes.set('curious', 'question'); SFX.question(); await card(pic ? pic[0] : '🎲', pic ? `Play my favourite game with me? Press ${pic[1]}` : 'Play with me? Hold the circle for games', 3500); });
+    }
     if (w === 'sleep') return run('wants sleep', 10, async (c) => { eyes.set('sleepy'); SFX.yawn(); await card('🌙', 'I\'m sleepy. Press 9 to put me to bed', 3000); });
-    return run('idle', 10, async (c) => { const e = pick(['curious', 'happy', 'wink', 'thinking']); eyes.set(e); if (Math.random() < 0.5) await say(e === 'happy' ? 'happy' : 'curious', 2); await c.wait(1500); });
+    const name = pickAntic();
+    return run('antic', 10, async (c) => { await ANTICS[name](c); settle(); });
   }
   // Docked and idle: a small work-site moment, no face-watching.
-  return run('idle', 10, async (c) => { eyes.set('focused'); eyes.look(rand(-0.5, 0.5), 0.1); if (Math.random() < 0.4) SFX.horn(); await c.wait(1200); eyes.look(0, 0.1); });
+  return run('idle', 10, async (c) => {
+    const r = Math.random();
+    if (r < 0.3 && tt.up) { eyes.set('curious'); await glance(30); }
+    else if (r < 0.5) { eyes.set('focused'); SFX.horn(); }
+    else { eyes.set('focused'); eyes.look(rand(-0.5, 0.5), 0.1); await c.wait(1200); eyes.look(0, 0.1); }
+  });
 }
 
 // ---------------- Start ----------------
@@ -438,7 +590,8 @@ export function startBrain(e) {
   let lastTick = Date.now();
   setInterval(() => { const m = (Date.now() - lastTick) / 60000; lastTick = Date.now(); tickMind(m, { asleep: state.asleep }); if (idle()) settle(); }, 10000);
   state.started = true;
-  run('wake', 60, async (c) => { eyes.set('sleepy'); await c.wait(600); SFX.wake(); eyes.set('happy'); eyes.act('bounce', 0.5); await c.wait(700); await say('happy', 4); });
-  startCamera();
+  startBattery(); startEars();
+  if (isBedtime()) { state.asleep = true; state.bedtime = true; eyes.set('asleep'); eyes.setDim(0.3); log('started at bedtime: asleep'); }
+  else { run('wake', 60, async (c) => { eyes.set('sleepy'); await c.wait(600); SFX.wake(); eyes.set('happy'); eyes.act('bounce', 0.5); await c.wait(700); await say('hello'); }); startCamera(); }
   lockArrows(true);
 }

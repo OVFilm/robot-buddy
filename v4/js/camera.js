@@ -1,6 +1,7 @@
 // The selfie camera. Off the car it watches Kaleb (face position, movement); docked it looks at
 // the floor ahead. Everything runs on the phone; nothing leaves it. Off while asleep.
 import { bus, log, sleep } from './util.js';
+import { L, addFace, whoIs } from './life.js';
 
 export const cam = {
   on: false, video: null,
@@ -8,7 +9,10 @@ export const cam = {
   faceAt: 0,         // when a face was last seen (ms)
   movement: 0,       // 0..1, how much of the picture changed in the last frame
   ready: false,
+  who: null,         // name of the face in view, if he knows it ('Kaleb'), else null
+  brightness: 0.5, covered: false, dark: false,
 };
+let avgBright = 0.3, darkSince = 0, recogReady = false, recognizing = false;
 let faceapi = null, small = null, sctx = null, prev = null, running = false;
 
 export async function startCamera() {
@@ -54,17 +58,25 @@ async function loop() {
         if (prev && Math.abs(g[i] - prev[i]) > 28) { changed++; sx += i % 64; sy += (i / 64) | 0; }
       }
       cam.movement = prev ? changed / g.length : 0; prev = g;
+      // Brightness: a hand over the camera (covered) or the room going dark (ported from vision.js).
+      let sum = 0; for (let i = 0; i < g.length; i++) sum += g[i]; const b = sum / g.length / 255;
+      cam.brightness = b;
+      if (!cam.covered && b < 0.06 && avgBright > 0.12) { cam.covered = true; bus.emit('covered'); }
+      else if (cam.covered && b > Math.max(0.1, avgBright * 0.5)) { cam.covered = false; bus.emit('uncovered'); }
+      if (!cam.covered) avgBright = avgBright * 0.97 + b * 0.03;
+      if (avgBright < 0.08 && !cam.covered) { darkSince ||= Date.now(); if (!cam.dark && Date.now() - darkSince > 15000) { cam.dark = true; bus.emit('dark'); } }
+      else { darkSince = 0; if (cam.dark && avgBright > 0.14) { cam.dark = false; bus.emit('light'); } }
       // Where the movement is (for Follow my hand), mirrored like the face.
       cam.moveAt = changed > 40 ? { x: 1 - sx / changed / 64, y: sy / changed / 48 } : null;
       try {
-        const f = await faceapi.detectSingleFace(v, opts());
+        const f = cam.covered ? null : await faceapi.detectSingleFace(v, opts());
         if (f) {
           const b = f.box, W = v.videoWidth, H = v.videoHeight;
           // The selfie picture is mirrored relative to Scrappy: his left is the picture's right.
           cam.face = { x: 1 - (b.x + b.width / 2) / W, y: (b.y + b.height / 2) / H, w: b.width / W };
-          if (!cam.faceAt || Date.now() - cam.faceAt > 1500) bus.emit('faceAppeared');
+          if (!cam.faceAt || Date.now() - cam.faceAt > 1500) { cam.who = null; recognize().then(() => bus.emit('faceAppeared', cam.who)); }
           cam.faceAt = Date.now();
-        } else if (cam.face && Date.now() - cam.faceAt > 700) { cam.face = null; bus.emit('faceGone'); }
+        } else if (cam.face && Date.now() - cam.faceAt > 700) { cam.face = null; cam.who = null; bus.emit('faceGone'); }
       } catch (e) {}
     }
     await sleep(180);
@@ -72,3 +84,33 @@ async function loop() {
   running = false;
 }
 export const seesFace = () => !!cam.face && Date.now() - cam.faceAt < 700;
+
+// ---------- Knowing who it is (only once faces have been taught in the parent menu) ----------
+async function loadRecognition() {
+  if (recogReady) return true;
+  try {
+    await faceapi.nets.faceLandmark68TinyNet.loadFromUri('../vendor/face-api/model');
+    await faceapi.nets.faceRecognitionNet.loadFromUri('../vendor/face-api/model');
+    recogReady = true; return true;
+  } catch (e) { log('face recognition failed to load: ' + e.message); return false; }
+}
+async function descriptor() {
+  const r = await faceapi.detectSingleFace(cam.video, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })).withFaceLandmarks(true).withFaceDescriptor();
+  return r ? Array.from(r.descriptor) : null;
+}
+async function recognize() {
+  if (recognizing || !L.faces.length || !cam.ready) return;
+  recognizing = true;
+  try { if (await loadRecognition()) { const d = await descriptor(); if (d) cam.who = whoIs(d); } } catch (e) {}
+  recognizing = false;
+}
+// Parent menu: teach a face (several looks, about 5 seconds).
+export async function teachFace(name, samples = 6) {
+  if (!cam.ready) throw new Error('camera not ready');
+  if (!(await loadRecognition())) throw new Error('could not load the face model');
+  const got = [];
+  for (let i = 0; i < samples * 3 && got.length < samples; i++) { const d = await descriptor(); if (d) got.push(d); await sleep(350); }
+  if (got.length < 2) throw new Error("couldn't see a face clearly");
+  addFace(name, got);
+  return got.length;
+}

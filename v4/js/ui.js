@@ -3,7 +3,9 @@ import { bus, log, logLines, settings, saveSettings } from './util.js';
 import { car, connectCar, btOk, btRemembers, send } from './car.js';
 import { tt, connectTurntable, setForward, faceForward, headHeading } from './turntable.js';
 import { motion, atDockAngle } from './motion.js';
-import { cam } from './camera.js';
+import { cam, teachFace } from './camera.js';
+import { ears, battery as bat } from './senses.js';
+import { L, forgetFaces, resetLife, daysTogether, friendship, favourite } from './life.js';
 import { mind } from './mind.js';
 import { state, onTap, onPet, press, applyTool } from './brain.js';
 
@@ -93,8 +95,11 @@ function refresh() {
     row(settings.tool !== 'blade' || cal ? true : false, 'Blade limits', cal ? `home ${front.home}°, up ${front.up < 900 ? front.up : front.max}°` : 'set them on the test page first'),
     row(cam.ready ? true : null, 'Camera', cam.on ? (cam.ready ? 'on' : 'starting') : state.asleep ? 'off (asleep)' : docked ? 'off (docked)' : 'off'),
     row(battery ? battery.level > 0.3 || battery.charging : null, 'Phone battery', battery ? `${Math.round(battery.level * 100)}%${battery.charging ? ', charging' : ''}` : 'unknown'),
+    row(ears.on ? true : null, 'Ears', ears.on ? `listening (loudness only)${ears.music ? ' · hears music' : ''}` : state.asleep ? 'off (asleep)' : 'off: allow the microphone'),
+    row(null, 'Friendship', `${friendship().icon} ${friendship().name} · ${daysTogether()} days together${favourite() ? ' · favourite game: ' + favourite() : ''}`),
     row(null, 'Scrappy', `${state.asleep ? 'asleep' : 'awake'} · energy ${pct(mind.energy)}, play ${pct(mind.play)}, affection ${pct(mind.affection)}${state.activity ? ' · doing: ' + state.activity : ''}`),
   ].join('');
+  $('facesList').textContent = L.faces.length ? 'Knows: ' + L.faces.map((f) => f.name).join(', ') : 'No faces taught yet (until then, any face counts as ' + settings.kidName + ')';
   $('log').textContent = logLines.slice(-40).join('\n');
 }
 const pct = (v) => Math.round(v * 100) + '%';
@@ -114,8 +119,26 @@ export function startParent() {
   $('pEdge').checked = settings.edgeStop; $('pEdge').onchange = () => { saveSettings({ edgeStop: $('pEdge').checked }); send({ c: 'edge', on: settings.edgeStop ? 1 : 0 }); };
   $('pTool').value = settings.tool; $('pTool').onchange = () => { saveSettings({ tool: $('pTool').value }); if (state.place === 'docked') applyTool(); };
   $('pPin').onchange = () => { if (/^\d{4}$/.test($('pPin').value)) { saveSettings({ pin: $('pPin').value }); log('PIN changed'); } $('pPin').value = ''; };
+  $('pFaceName').value = settings.kidName;
+  $('pTeach').onclick = async () => {
+    const name = $('pFaceName').value.trim() || settings.kidName;
+    $('teachMsg').textContent = `Hold the phone so ${name}'s face fills the middle of the camera, about 50 cm away…`;
+    try { const n = await teachFace(name); $('teachMsg').textContent = `Learned ${name} (${n} looks). Teach again in different light to make it stronger.`; }
+    catch (e) { $('teachMsg').textContent = 'Couldn\'t learn it: ' + e.message; }
+  };
+  $('pForget').onclick = () => { forgetFaces(); $('teachMsg').textContent = 'Forgot all faces.'; };
+  $('pResetLife').onclick = () => { if (confirmTwice()) { resetLife(); log('memories started over'); } };
+  $('pBed').value = settings.bedtime; $('pBed').onchange = () => saveSettings({ bedtime: $('pBed').value });
+  $('pWake').value = settings.wakeTime; $('pWake').onchange = () => saveSettings({ wakeTime: $('pWake').value });
+  $('pStartle').checked = settings.startle; $('pStartle').onchange = () => saveSettings({ startle: $('pStartle').checked });
+  $('pDance').checked = settings.danceToMusic; $('pDance').onchange = () => saveSettings({ danceToMusic: $('pDance').checked });
+  $('pKid').value = settings.kidName; $('pKid').onchange = () => saveSettings({ kidName: $('pKid').value.trim() || 'Kaleb' });
   // Eye colours Kaleb can pick from (a parent picks here for now).
   const COLOURS = [[47, 230, 208], [80, 170, 255], [120, 255, 120], [255, 200, 60], [255, 120, 40], [255, 90, 170], [180, 120, 255], [255, 255, 255]];
   $('pColours').innerHTML = COLOURS.map((c, i) => `<button data-c="${i}" style="background:rgb(${c})"></button>`).join('');
   $('pColours').onclick = (e) => { const i = e.target.dataset.c; if (i !== undefined) saveSettings({ colour: COLOURS[i] }); };
 }
+
+// A second tap within 3 s confirms (no browser dialogs: they can freeze the page on the phone).
+let armed = 0;
+function confirmTwice() { if (Date.now() - armed < 3000) { armed = 0; return true; } armed = Date.now(); log('tap again within 3 s to confirm'); return false; }
