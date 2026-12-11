@@ -55,11 +55,13 @@ export class SolidEyes {
     this.talking = false; this.amp = 0; this.dim = 1; this.dimT = 1; this.formed = 0; this.formedT = 0;
     this.t = 0; this.pose = null; this.squash = 0; this.eyeSize = 1;
     this.holo = null; this.holoOut = {}; this.mini = 0; this.holoScan = 0; this.cos = null; this.cosLayer = null;
-    this.pos = { x: 0, y: 0, k: 1 };   // where the pair of eyes sits (offset from centre) and how big
+    this.pos = { x: 0, y: 0, k: 1 };
+    this.bodyK = 1; this.bodyT = 1;   // 1 = whole little droid on screen (off the car), 0 = just his face (docked: the car is his body)   // where the pair of eyes sits (offset from centre) and how big
     this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now();
     requestAnimationFrame((n) => this.frame(n));
   }
+  setBody(on) { this.bodyT = on ? 1 : 0; }
   set(name, overlay) { this.expr = name; this.T = target(name); this.overlay = overlay !== undefined ? overlay : (name === 'asleep' ? 'zzz' : null); if (name === 'surprised' || name === 'joy') this.squash = 1; }
   look(x, y) { this.gazeT.x = clamp(x, -1, 1); this.gazeT.y = clamp(y, -1, 1); }
   doBlink() { if (this.blinkT <= 0) this.blinkT = 0.2; }
@@ -140,7 +142,7 @@ export class SolidEyes {
     if (P) {
       const q = t - P.t0;
       if (P.name === 'zoom') { px = Math.sin(q * 5) * 0.32; py = Math.sin(q * 10) * 0.06; pk = 0.75; pr = 0.3; }
-      else if (P.name === 'hide') { py = 1.2; pr = 0.15; }
+      else if (P.name === 'hide') { if (this.bodyK < 0.5) { py = 1.2; pr = 0.15; } }
       else if (P.name === 'peek') { px = (P.side > 0 ? 0.47 : -0.47); py = (P.y ?? 0.45) - 0.41; pk = 0.8; pr = 0.25; }
       else if (P.name === 'faint') { py = 0.25; pk = 0.85; }
       else if (P.name === 'close') { pk = 1.3; }
@@ -159,6 +161,7 @@ export class SolidEyes {
     this.squash = Math.max(0, this.squash - dt * 3);
     this.dim = lerp(this.dim, this.dimT, 0.05);
     this.formed = lerp(this.formed, this.formedT, 0.06);
+    this.bodyK = lerp(this.bodyK, this.bodyT, 0.045);
   }
 
   drawEye(c, cx, cy, w, h, side) {
@@ -182,7 +185,7 @@ export class SolidEyes {
     // Lids and the happy curve are cut out of the shape.
     c.globalCompositeOperation = 'destination-out';
     const wink = side < 0 ? E.winkL : 0;
-    const away = this.pose && this.pose.name === 'away' ? 1 : 0;
+    const away = (this.pose && this.pose.name === 'away') || this.coverEyes ? 1 : 0;
     const patch = side > 0 && this.cos?.eyes?.shutR ? 1 : 0;
     const shut = Math.max(this.blink, this.expr === 'asleep' ? 1 : 0, wink, away, patch);
     const top = cy - h / 2, bot = cy + h / 2;
@@ -202,6 +205,73 @@ export class SolidEyes {
     c.restore();
   }
 
+  // His body: an original little work-site droid. Head with a screen for the eyes, an antenna
+  // light, a chunky body with a hazard stripe, two arms and tank treads. Drawn under the eyes.
+  // Docked, it zooms out of view (b -> 0): the car is his body then, so only the face stays.
+  drawBody(c, x0, oy, b, P, q) {
+    const H = this.H, t = this.t, [er, eg, eb] = this.col.map((v) => v | 0);
+    const name = P ? P.name : '', ex = this.expr;
+    c.save();
+    // Zoom toward the face as the body goes away.
+    const hy = H * 0.3 + oy, zoom = 1 + (1 - b) * 1.6;
+    c.globalAlpha = Math.min(1, b * 1.4) * Math.max(0.2, this.dim);
+    c.translate(x0, hy); c.scale(zoom, zoom); c.translate(-x0, -hy);
+    const bob = Math.sin(t * 2) * H * 0.006;
+    const metal = '#3a4350', dark = '#1c222a', yellow = '#f2b632';
+    const rr = (x, y, w, h, r, fill) => { c.beginPath(); c.roundRect(x, y, w, h, r); c.fillStyle = fill; c.fill(); };
+    // Treads.
+    const ty = H * 0.83 + oy;
+    rr(x0 - H * 0.28, ty, H * 0.56, H * 0.12, H * 0.06, dark);
+    const spin = (name === 'zoom' || name === 'spin' || name === 'bounce' || this.overlay === 'music') ? t * 8 : 0;
+    for (let i = 0; i < 4; i++) {
+      const wx = x0 - H * 0.195 + i * H * 0.13, wy = ty + H * 0.06;
+      c.beginPath(); c.arc(wx, wy, H * 0.042, 0, Math.PI * 2); c.fillStyle = metal; c.fill();
+      c.strokeStyle = dark; c.lineWidth = H * 0.008; c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx + Math.cos(spin) * H * 0.038, wy + Math.sin(spin) * H * 0.038); c.stroke();
+    }
+    // Body with a hazard stripe.
+    const by = H * 0.54 + oy + bob, bw = H * 0.42, bh = H * 0.28;
+    rr(x0 - bw / 2, by, bw, bh, H * 0.05, yellow);
+    c.save(); c.beginPath(); c.rect(x0 - bw / 2, by + bh * 0.58, bw, bh * 0.2); c.clip();
+    c.fillStyle = dark; for (let i = -6; i < 10; i++) { c.beginPath(); const sx = x0 - bw / 2 + i * H * 0.05; c.moveTo(sx, by + bh * 0.78); c.lineTo(sx + H * 0.025, by + bh * 0.78); c.lineTo(sx + H * 0.06, by + bh * 0.58); c.lineTo(sx + H * 0.035, by + bh * 0.58); c.fill(); }
+    c.restore();
+    // A small status light on his chest, in his eye colour.
+    c.beginPath(); c.arc(x0, by + bh * 0.3, H * 0.024, 0, Math.PI * 2); c.fillStyle = `rgb(${er},${eg},${eb})`; c.shadowColor = c.fillStyle; c.shadowBlur = H * 0.03; c.fill(); c.shadowBlur = 0;
+    // Neck and head (a screen in a frame), antenna with a blinking light.
+    rr(x0 - H * 0.045, H * 0.46 + oy + bob, H * 0.09, H * 0.09, H * 0.02, metal);
+    const hw = H * 0.62, hh = H * 0.34;
+    rr(x0 - hw / 2, hy - hh / 2, hw, hh, H * 0.08, metal);
+    rr(x0 - hw / 2 + H * 0.028, hy - hh / 2 + H * 0.028, hw - H * 0.056, hh - H * 0.056, H * 0.06, '#000');
+    c.strokeStyle = `rgba(${er},${eg},${eb},0.35)`; c.lineWidth = H * 0.006; c.beginPath(); c.roundRect(x0 - hw / 2 + H * 0.028, hy - hh / 2 + H * 0.028, hw - H * 0.056, hh - H * 0.056, H * 0.06); c.stroke();
+    c.strokeStyle = metal; c.lineWidth = H * 0.015; c.lineCap = 'round'; c.beginPath(); c.moveTo(x0, hy - hh / 2); c.lineTo(x0 + H * 0.025, hy - hh / 2 - H * 0.07); c.stroke();
+    const on = Math.sin(t * 3) > 0.2 || ex === 'joy';
+    c.beginPath(); c.arc(x0 + H * 0.025, hy - hh / 2 - H * 0.085, H * 0.02, 0, Math.PI * 2); c.fillStyle = on ? '#ff8a2a' : '#5a2c10'; c.fill();
+    // Arms (drawn last so they can cover his screen for peekaboo).
+    const cover = name === 'hide';
+    const happy = ex === 'joy' || ex === 'laugh' || ex === 'proud';
+    c.strokeStyle = metal; c.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      const sx = x0 + side * bw * 0.5, sy = by + bh * 0.18, len = H * 0.19;
+      if (cover) {
+        // Hands up over the screen.
+        const hx = x0 + side * hw * 0.2;
+        c.lineWidth = H * 0.05; c.beginPath(); c.moveTo(sx, sy); c.quadraticCurveTo(sx + side * H * 0.08, hy + H * 0.12, hx, hy + H * 0.06); c.stroke();
+        rr(hx - H * 0.11, hy - H * 0.11, H * 0.22, H * 0.2, H * 0.07, '#4a5563');
+        continue;
+      }
+      let ang = 0.3;                                          // radians out from hanging straight down
+      if (happy) ang = side > 0 ? 2.5 + Math.sin(t * 9) * 0.35 : 0.5;
+      if (ex === 'surprised' || ex === 'scared') ang = 2.1;
+      if (name === 'bounce' || this.overlay === 'music') ang = 1.3 + Math.sin(t * 8 + side * 1.5) * 0.8;
+      if (name === 'shiver') ang = 0.4 + Math.sin(t * 50) * 0.08;
+      c.save(); c.translate(sx, sy); c.rotate(-side * ang);
+      c.lineWidth = H * 0.048; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, len); c.stroke();
+      c.lineWidth = H * 0.02; c.beginPath(); c.moveTo(-H * 0.026, len + H * 0.045); c.lineTo(-H * 0.02, len); c.lineTo(H * 0.02, len); c.lineTo(H * 0.026, len + H * 0.045); c.stroke();
+      c.restore();
+    }
+    c.restore();
+    this.coverEyes = cover && b > 0.5;
+  }
+
   draw() {
     const { ctx, octx, W, H, E } = this;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
@@ -215,10 +285,12 @@ export class SolidEyes {
     if (P?.name === 'droop') oy += Math.min(1, q) * H * 0.08;
     if (this.T.bounce) oy -= Math.abs(Math.sin(this.t * 10)) * H * 0.03;
     const sq = this.squash, sx = 1 + sq * 0.12, sy = 1 - sq * 0.1;
-    const K = this.pos.k * this.eyeSize;
+    const bK = this.bodyK, bk = 1 - 0.6 * bK;            // eyes shrink into the head's screen
+    if (bK > 0.01) this.drawBody(ctx, W / 2 + ox, oy, bK, P, q);
+    const K = this.pos.k * this.eyeSize * bk;
     const ew = H * 0.3 * E.w * sx * K, eh = H * 0.42 * E.h * sy * (1 + this.amp * 0.06) * K;
-    const gap = H * 0.19 * this.pos.k;
-    const cx = W / 2 + this.pos.x * W + this.gaze.x * W * 0.09 * this.pos.k + ox, cy = H * 0.41 + this.pos.y * H + this.gaze.y * H * 0.08 + E.y * H + oy;
+    const gap = H * 0.19 * this.pos.k * bk;
+    const cx = W / 2 + (this.pos.x * W + this.gaze.x * W * 0.09 * this.pos.k) * bk + ox, cy = H * (0.41 - 0.11 * bK) + (this.pos.y * H + this.gaze.y * H * 0.08 + E.y * H) * bk + oy;
     this.box = { x0: cx - gap - ew, x1: cx + gap + ew, y0: cy - eh / 2, y1: cy + eh / 2 };
     octx.save(); octx.translate(cx, cy); octx.rotate(rot); octx.translate(-cx, -cy);
     for (const side of [-1, 1]) {
@@ -234,7 +306,7 @@ export class SolidEyes {
     octx.fillStyle = `rgb(${r},${g},${b})`; octx.fillRect(0, 0, W, H);
     octx.globalCompositeOperation = 'source-over';
     const a = clamp(this.dim * (0.05 + 0.95 * this.formed) * (this.cos?.eyes?.dim || 1), 0, 1);
-    ctx.globalAlpha = a;
+    ctx.globalAlpha = this.coverEyes ? 0 : a;
     ctx.shadowColor = `rgba(${r},${g},${b},0.8)`; ctx.shadowBlur = H * 0.06 * E.glow;
     ctx.drawImage(this.off, 0, 0, W, H);
     ctx.shadowBlur = 0; ctx.globalAlpha = 1;

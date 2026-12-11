@@ -71,6 +71,7 @@ function placeStep() {
 function climbIn() {
   state.place = 'docked'; undockSince = 0; log('docked on the car: work mode (' + settings.tool + ')');
   bus.emit('place', 'docked');
+  eyes.setBody(false);        // the car is his body now: zoom in to just his face
   setForward();               // the turntable always ends a move facing forward, so this is forward
   lockArrows(false);
   stopCamera();               // docked, the camera only sees the floor: off until a game needs it
@@ -84,6 +85,7 @@ function climbIn() {
 function climbOut() {
   state.place = 'creature'; carDownSince = 0; log('off the car: creature mode');
   bus.emit('place', 'creature');
+  eyes.setBody(true);
   stop(); lockArrows(true); send({ c: 'relax' }); stopSpin(); state.bladeUp = false;
   run('climb out', 60, async (c) => {
     eyes.set('sleepy'); SFX.stretch(); await c.wait(500);
@@ -425,7 +427,7 @@ function ideaStep() {
 // ---------------- Start ----------------
 export function startBrain(e) {
   eyes = e;
-  eyes.setColour(settings.colour); eyes.assemble();
+  eyes.setColour(settings.colour); eyes.assemble(); eyes.setBody(true);
   bus.on('ir', onKey);
   bus.on('car', ({ up }) => { if (up && state.place === 'creature') lockArrows(true); if (up && state.place === 'docked') applyTool(); });
   bus.on('settings', (s) => eyes.setColour(s.colour));
