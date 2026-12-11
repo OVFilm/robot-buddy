@@ -587,11 +587,6 @@ void loadTestStep() {
   if (!loadTest) return;
   lastHeartbeat = millis();
 }
-  if (loadTestPhase == 1) { wantL = -p; wantR = -p; }
-  if (loadTestPhase == 2) { wantL = p; wantR = -p; }
-  if (loadTestPhase == 3) { wantL = -p; wantR = p; }
-  driveUntil = 0; fromIr = false;
-}
 
 const char* reasonName(esp_reset_reason_t r) {
   switch (r) {
