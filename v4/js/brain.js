@@ -9,6 +9,7 @@ import { car, send, stop, driveFor, servo, toolAngle, lockArrows, setMode } from
 import { tt, spin, stopSpin, faceForward, setForward, glance } from './turntable.js';
 import { motion, atDockAngle } from './motion.js';
 import { cam, startCamera, stopCamera, seesFace } from './camera.js';
+import { card, clearCard, status, light, dot, burst, clearAll } from './hud.js';
 import { mind, tickMind, feed, feel, restingExpression, wants, moodForChatter } from './mind.js';
 
 export const state = { place: 'creature', asleep: false, activity: null, started: false, bladeUp: false };
@@ -20,7 +21,7 @@ class Cancelled extends Error {}
 let current = null;   // { name, prio, token }
 export async function run(name, prio, fn) {
   if (current && current.prio > prio) { if (prio >= 40) busy(); return false; }
-  if (current) current.token.cancelled = true;
+  if (current) { current.token.cancelled = true; clearAll(); }
   const token = { cancelled: false };
   const me = { name, prio, token };
   current = me; state.activity = name; bus.emit('activity', name);
@@ -47,9 +48,11 @@ export function settle() {
   eyes.set(state.place === 'docked' && r === 'neutral' ? 'focused' : r);
   eyes.autoGaze = state.place !== 'docked';
 }
-function notThisBody(what) {
+// A key for something this body can't do: a picture says where to go instead of a fake attempt.
+function notThisBody(what, where) {
   log('not available here: ' + what);
-  return run('no', 40, async (c) => { eyes.set('curious', 'question'); SFX.question(); eyes.look(-0.6, 0); await c.wait(300); eyes.look(0.6, 0); await c.wait(300); eyes.look(0, 0); await c.wait(400); });
+  const pic = where === 'car' ? ['🚗', 'Put me on the car for this one'] : where === 'creature' ? ['🤲', 'Take me off the car to play this'] : where === 'blade' ? ['🚜', 'The blade isn\'t on. Press ★ if it is'] : ['🔧', 'That isn\'t ready yet'];
+  return run('no', 40, async (c) => { eyes.set('curious', 'question'); SFX.question(); card(pic[0], pic[1], 2500); eyes.look(-0.6, 0); await c.wait(300); eyes.look(0.6, 0); await c.wait(300); eyes.look(0, 0); await c.wait(1200); });
 }
 
 // ---------------- Where am I? ----------------
@@ -97,14 +100,14 @@ export function applyTool() {
   if (settings.tool === 'blade') bladeDown(true);
 }
 function bladeDown(quiet = false) {
-  const a = toolAngle('front', 'home'); if (a === null) return;
+  const a = toolAngle('front', 'home'); if (a === null) { if (!quiet) card('🔧', 'My blade needs setting up first (parent menu)', 2500); return; }
   servo('front', a, 60, 0); state.bladeUp = false;
   // Blade down = push mode: the close-obstacle stop is off (it may see the ball) and speed is capped.
   setMode({ push: 1 }); send({ c: 'speed', max: settings.pushSpeed });
   if (!quiet) SFX.hydraulic(false);
 }
 function bladeUp() {
-  const a = toolAngle('front', 'up'); if (a === null) return;
+  const a = toolAngle('front', 'up'); if (a === null) { card('🔧', 'My blade needs setting up first (parent menu)', 2500); return; }
   servo('front', a, 60, 1); state.bladeUp = true;
   setMode({ push: 0 }); send({ c: 'speed', max: settings.driveSpeed });
   SFX.hydraulic(true);
@@ -132,15 +135,15 @@ function onKey(k) {
   if (k === '*') return chooseTool('blade');
   if (k === '#') return chooseTool('trailer');
   if (docked) {
-    if (k === '1') return settings.tool === 'blade' ? run('blade up', 40, async (c) => { bladeUp(); eyes.set('proud'); await c.wait(900); }) : notThisBody('blade up');
-    if (k === '2') return settings.tool === 'blade' ? run('blade down', 40, async (c) => { bladeDown(); eyes.set('focused'); await c.wait(900); }) : notThisBody('blade down');
+    if (k === '1') return settings.tool === 'blade' ? run('blade up', 40, async (c) => { bladeUp(); eyes.set('proud'); await c.wait(900); }) : notThisBody('blade up', 'blade');
+    if (k === '2') return settings.tool === 'blade' ? run('blade down', 40, async (c) => { bladeDown(); eyes.set('focused'); await c.wait(900); }) : notThisBody('blade down', 'blade');
     if (k === '3') return settings.tool === 'trailer' ? dumpTrailer() : backAway();
-    return notThisBody('key ' + k + ' (a creature game: take Scrappy off the car)');
+    return notThisBody('key ' + k, 'creature');
   }
   if (k === '5') return peekaboo();
   if (k === '6') return followHand();
   if (k === '7') return redLight();
-  return notThisBody('key ' + k + ' (a job for the car)');
+  return notThisBody('key ' + k, 'car');
 }
 export const press = onKey;   // the picture menu sends the same keys
 
@@ -155,15 +158,15 @@ function chooseTool(tool) {
 // ---------------- Jobs (docked) ----------------
 function backAway() {
   return run('back away', 40, async (c) => {
-    stop(); eyes.set('focused'); eyes.look(0, 0.5); SFX.reverse();
+    stop(); eyes.set('focused'); eyes.look(0, 0.5); SFX.reverse(); card('⏪', '', 1200);
     await driveFor(-0.5, -0.5, 650); await c.wait(300);
-    feed('play', 0.05); feel('proud'); eyes.set('proud'); SFX.tada(); eyes.act('bounce', 0.6); await c.wait(1200);
+    feed('play', 0.05); feel('proud'); eyes.set('proud'); burst('⭐'); SFX.tada(); eyes.act('bounce', 0.6); await c.wait(1200);
   });
 }
 function dumpTrailer() {
   return run('dump', 40, async (c) => {
     const up = toolAngle('rear', 'up'), home = toolAngle('rear', 'home');
-    if (up === null) { notThisBody('trailer not calibrated'); return; }
+    if (up === null) { notThisBody('trailer not calibrated', 'setup'); return; }
     stop(); eyes.set('focused'); SFX.reverse(); await driveFor(-0.4, -0.4, 500); await c.wait(200);
     let raised = false;
     try {
@@ -197,8 +200,12 @@ bus.on('shaken', () => {
 });
 
 // ---------------- Touch ----------------
+// While a game is on, touching the screen is part of the game, not a new request.
+const GAMES = new Set(['peekaboo', 'follow', 'red light', 'dance', 'show friends']);
+const inGame = () => current && GAMES.has(current.name);
 export function onTap(x, y) {
   if (state.asleep) return wakeUp();
+  if (inGame()) { eyes.doBlink(); bus.emit('tap', { x, y }); return; }
   run('tap', 40, async (c) => {
     eyes.autoGaze = false; eyes.look((x / innerWidth) * 2 - 1, (y / innerHeight) * 2 - 1);
     eyes.doBlink(); SFX.giggle(); eyes.set('happy'); feed('affection', 0.01);
@@ -210,77 +217,130 @@ let petting = 0;
 export function onPet(amount) {
   if (state.asleep) return;
   petting += amount; feed('affection', amount * 0.0006);
-  if (petting > 400) {
+  if (petting > 400 && !inGame()) {
     petting = 0;
     run('pet', 40, async (c) => { eyes.set(mind.affection > 0.8 ? 'love' : 'happy'); SFX.purr(); await c.wait(1200); });
   }
 }
 
 // ---------------- Creature games ----------------
-function needCamera(what) { if (cam.ready) return true; startCamera(); notThisBody(what + ': camera not ready'); return false; }
+// Every game starts with a picture card that shows the rule (a parent can read the caption out),
+// keeps its picture and stars at the top while it runs, and ends with a clear win or "done".
+function needCamera(what) {
+  if (cam.ready) return true;
+  startCamera();
+  run('no camera', 40, async (c) => { eyes.set('curious', 'question'); SFX.question(); await card('📷', 'Waking up my camera… try again in a moment', 2500); });
+  log(what + ': camera not ready');
+  return false;
+}
+// Waits up to `ms` for Kaleb's face to be in view, showing "sit in front of me" if it isn't.
+async function waitForFace(c, ms) {
+  if (seesFace()) return true;
+  card('👀', 'Sit in front of me so I can see you', 0);
+  const end = Date.now() + ms;
+  while (!seesFace() && Date.now() < end) await c.wait(100);
+  clearCard();
+  return seesFace();
+}
+const lookAtFace = () => { if (cam.face) eyes.look((cam.face.x - 0.5) * 2, (cam.face.y - 0.5) * 1.6); };
 
 function peekaboo() {
   if (!needCamera('peekaboo')) return;
   return run('peekaboo', 40, async (c) => {
-    eyes.set('curious', 'question'); await say('curious', 3);
-    let rounds = 0; const end = Date.now() + 90000;
-    while (rounds < 6 && Date.now() < end) {
-      // Wait for him to hide (face gone)...
-      let t = Date.now();
-      while (seesFace() && Date.now() - t < 20000) { eyes.look((cam.face.x - 0.5) * 2, (cam.face.y - 0.5) * 2); await c.wait(100); }
-      if (seesFace()) break;
-      eyes.set('curious'); eyes.autoGaze = false;
-      for (let i = 0; i < 3 && !seesFace(); i++) { eyes.look(pick([-0.8, 0.8]), rand(-0.3, 0.3)); SFX.question(); await c.wait(700); }
-      // ...and come back.
-      t = Date.now();
-      while (!seesFace() && Date.now() - t < 15000) await c.wait(100);
-      if (!seesFace()) break;
-      rounds++; feed('play', 0.04);
-      eyes.set('surprised'); eyes.act('bounce', 0.5); SFX.surprise(); await c.wait(300); eyes.set('laugh'); SFX.giggle(); await c.wait(1200);
-      eyes.set('happy');
-    }
-    if (rounds) { eyes.set('joy'); SFX.tada(); await c.wait(1200); }
-    else { eyes.set('sad'); await say('sad', 3); }
+    const GOAL = 5; let stars = 0;
+    try {
+      eyes.set('happy'); SFX.chirp();
+      await card('🙈', 'Peekaboo! Hide your face… then pop out and say BOO!', 3200);
+      status('🙈', 0, GOAL);
+      for (let round = 0; stars < GOAL && round < 12; round++) {
+        if (!(await waitForFace(c, 20000))) break;
+        if (round % 2 === 1) {
+          // Scrappy's turn: he hides, then pops out.
+          await card('🫣', 'My turn to hide!', 1400);
+          eyes.act('hide', 99); SFX.question(); await c.wait(rand(1500, 2800));
+          eyes.endAct(); eyes.set('surprised'); burst('BOO!'); SFX.surprise(); await c.wait(500);
+          eyes.set('laugh'); SFX.giggle(); await c.wait(1300);
+          continue;
+        }
+        // Kaleb's turn: wait for him to hide.
+        eyes.set('curious'); let t = Date.now();
+        while (seesFace() && Date.now() - t < 15000) { lookAtFace(); await c.wait(100); }
+        if (seesFace()) { await card('🙈', 'Cover your face with your hands!', 2200); continue; }
+        // He's hidden: look around, puzzled.
+        card('❓', 'Where did you go?', 0); eyes.autoGaze = false;
+        t = Date.now();
+        while (!seesFace() && Date.now() - t < 15000) { if ((Date.now() - t) % 1400 < 120) { eyes.look(pick([-0.8, 0.8]), rand(-0.3, 0.3)); SFX.question(); } await c.wait(100); }
+        clearCard();
+        if (!seesFace()) break;
+        stars++; status('🙈', stars, GOAL); feed('play', 0.04);
+        eyes.set('surprised'); eyes.act('bounce', 0.5); burst('BOO!'); SFX.surprise(); await c.wait(400);
+        eyes.set('laugh'); SFX.giggle(); await c.wait(1300); eyes.set('happy');
+      }
+      if (stars >= GOAL) { eyes.set('joy'); burst('🎉'); SFX.tada(); await card('🏆', 'You win Peekaboo!', 2500); }
+      else { eyes.set('sad'); SFX.sad(); await card('👋', 'All done. Press 5 to play again', 2200); }
+    } finally { if (!c.cancelled) { status(null); clearCard(); eyes.endAct(); } }
   });
 }
+
 function followHand() {
   if (!needCamera('follow my hand')) return;
   return run('follow', 40, async (c) => {
-    eyes.set('curious'); SFX.question(); eyes.autoGaze = false;
-    const end = Date.now() + 45000; let quiet = 0;
-    while (Date.now() < end) {
-      const m = cam.moveAt;
-      if (m) { eyes.look((m.x - 0.5) * 2.2, (m.y - 0.5) * 2); eyes.set('focused'); quiet = 0; feed('play', 0.001); }
-      else if (++quiet > 40) break;       // ~4 s without movement: done
-      await c.wait(100);
-    }
-    eyes.set('happy'); SFX.happy(); await c.wait(900);
+    const GOAL = 5; let stars = 0, following = 0, quiet = 0, nudged = false;
+    try {
+      eyes.set('curious'); SFX.question();
+      await card('✋', 'Wave your hand in front of me. I will follow it!', 3000);
+      status('✋', 0, GOAL); eyes.autoGaze = false;
+      while (stars < GOAL) {
+        const m = cam.moveAt;
+        if (m) {
+          quiet = 0; following += 100; eyes.set('focused');
+          eyes.look((m.x - 0.5) * 2.2, (m.y - 0.5) * 2); dot({ x: m.x, y: m.y });
+          if (following >= 4000) { following = 0; stars++; status('✋', stars, GOAL); SFX.happy(); feed('play', 0.02); }
+        } else {
+          dot(null); quiet += 100;
+          if (quiet > 4000 && !nudged) { nudged = true; card('✋', 'Wave again!', 1800); quiet = 0; }
+          else if (quiet > 5000) break;
+        }
+        await c.wait(100);
+      }
+      dot(null);
+      if (stars >= GOAL) { eyes.set('joy'); burst('⭐'); SFX.tada(); await card('🏆', 'Great waving!', 2200); }
+      else { eyes.set('happy'); SFX.chirp(); await card('👋', 'All done. Press 6 to play again', 2000); }
+    } finally { if (!c.cancelled) { status(null); dot(null); clearCard(); } }
   });
 }
+
 function redLight() {
   if (!needCamera('red light green light')) return;
   return run('red light', 40, async (c) => {
-    let kalebWon = false;
-    const won = bus.on('tap', () => { kalebWon = true; });
+    let kalebWon = false, caughtCount = 0;
+    const off = bus.on('tap', () => { kalebWon = true; });
     try {
-      eyes.set('happy'); await say('excited', 4);
-      const end = Date.now() + 120000;
+      eyes.set('happy'); SFX.chirp();
+      await card('🚦', 'Start far away. Sneak up on GREEN, freeze on RED. Touch my face to win!', 4500);
+      status('🚦');
+      const end = Date.now() + 150000;
       while (Date.now() < end && !kalebWon) {
-        // Green: eyes away, humming.
-        eyes.act('away', 99); eyes.set('neutral', 'music');
-        const g = Date.now() + rand(2000, 5000);
-        while (Date.now() < g && !kalebWon) { if (Math.random() < 0.3) SFX.chirp(); await c.wait(300); }
+        // GREEN: Scrappy looks away and hums; Kaleb may move.
+        light('green'); eyes.act('away', 99); eyes.set('neutral', 'music'); SFX.happy();
+        const g = Date.now() + rand(2500, 5000);
+        while (Date.now() < g && !kalebWon) { if (Math.random() < 0.25) SFX.chirp(); await c.wait(300); }
         if (kalebWon) break;
-        // Red: turn and watch.
-        eyes.endAct(); eyes.set('focused', 'exclaim'); SFX.surprise(); await c.wait(500);
+        // RED: he spins round and watches for movement.
+        light('red'); eyes.endAct(); eyes.set('focused', 'exclaim'); SFX.surprise(); await c.wait(600);   // a moment to freeze
         const r = Date.now() + 2500; let caught = false;
         while (Date.now() < r && !kalebWon) { if (cam.movement > 0.06) { caught = true; break; } await c.wait(100); }
-        if (caught) { eyes.set('laugh'); SFX.giggle(); await c.wait(1200); eyes.set('wink'); await say('happy', 3); }
+        if (caught) {
+          caughtCount++; eyes.set('laugh'); SFX.giggle();
+          await card('😆', 'I saw you move! Go back to the start', 2600);
+          eyes.set('wink');
+        } else if (!kalebWon) { eyes.set('curious'); SFX.question(); await c.wait(600); }
         feed('play', 0.02);
       }
-      eyes.endAct();
-      if (kalebWon) { eyes.set('surprised'); SFX.surprise(); await c.wait(400); eyes.set('joy'); SFX.tada(); feed('play', 0.08); await c.wait(1500); }
-    } finally { won(); eyes.endAct(); }
+      light(null); eyes.endAct();
+      if (kalebWon) { eyes.set('surprised'); SFX.surprise(); await c.wait(300); eyes.set('joy'); burst('🎉'); SFX.tada(); feed('play', 0.08); await card('🏆', 'You got me! You win!', 2600); }
+      else { eyes.set('happy'); await card('👋', 'Time is up. Press 7 to play again', 2200); }
+    } finally { off(); if (!c.cancelled) { light(null); status(null); clearCard(); eyes.endAct(); } }
   });
 }
 
@@ -289,6 +349,7 @@ function dance() {
   return run('dance', 40, async (c) => {
     const stopMusic = music(124);
     const docked = state.place === 'docked';
+    card('🎵', 'Dance party! Dance with me!', 2200); status('🎵');
     try {
       eyes.set('joy', 'music');
       for (let i = 0; i < 16; i++) {
@@ -302,7 +363,7 @@ function dance() {
         await c.wait(480);
       }
     } finally {
-      stopMusic();
+      stopMusic(); if (!c.cancelled) status(null);
       if (docked) { stop(); await stopSpin(); faceForward(); if (settings.tool === 'blade') state.bladeUp ? bladeUp() : bladeDown(true); }
     }
     feed('play', 0.08); feed('energy', -0.02); eyes.set('happy'); SFX.tada(); await c.wait(900);
@@ -310,7 +371,7 @@ function dance() {
 }
 function showFriends() {
   return run('show friends', 40, async (c) => {
-    eyes.set('proud'); await say('excited', 5);
+    eyes.set('proud'); card('⭐', 'Show time!', 1800); await say('excited', 5);
     if (state.place === 'docked') {
       if (settings.tool === 'blade') { try { bladeUp(); await c.wait(900); bladeDown(); await c.wait(700); bladeUp(); await c.wait(700); } finally { bladeDown(true); } }
       if (tt.up) await glance(35);
@@ -323,8 +384,8 @@ function goodnightOrWake() { return state.asleep ? wakeUp() : goodnight(); }
 function goodnight() {
   return run('goodnight', 40, async (c) => {
     stop(); stopSpin(); send({ c: 'relax' });
-    eyes.set('sleepy'); SFX.yawn(); await c.wait(1300);
-    await say('sad', 2); eyes.set('asleep'); SFX.sleep();
+    eyes.set('sleepy'); SFX.yawn(); card('🌙', 'Goodnight! Press 9 or tap me to wake me up', 3000); await c.wait(1300);
+    await say('sad', 2); await c.wait(1500); eyes.set('asleep'); SFX.sleep();
     state.asleep = true; stopCamera(); eyes.setDim(0.35); log('asleep');
   });
 }
@@ -332,7 +393,7 @@ function wakeUp() {
   state.asleep = false; eyes.setDim(1); log('awake');
   if (state.place === 'creature') startCamera();
   return run('wake', 60, async (c) => {
-    eyes.set('sleepy'); SFX.yawn(); await c.wait(900); eyes.set('happy'); SFX.wake(); eyes.act('bounce', 0.5); await c.wait(700); await say('happy', 3);
+    eyes.set('sleepy'); SFX.yawn(); card('☀️', '', 1500); await c.wait(900); eyes.set('happy'); SFX.wake(); eyes.act('bounce', 0.5); await c.wait(700); await say('happy', 3);
   });
 }
 
@@ -352,9 +413,9 @@ function ideaStep() {
   lastIdea = Date.now();
   const w = wants();
   if (state.place === 'creature') {
-    if (w === 'pets') return run('wants pets', 10, async (c) => { eyes.set('sad'); await say('sad', 3); await c.wait(800); settle(); });
-    if (w === 'play') return run('wants play', 10, async (c) => { eyes.set('bored'); SFX.yawn(); await c.wait(900); eyes.set('curious', 'question'); SFX.question(); await c.wait(1200); });
-    if (w === 'sleep') return run('wants sleep', 10, async (c) => { eyes.set('sleepy'); SFX.yawn(); await c.wait(1500); });
+    if (w === 'pets') return run('wants pets', 10, async (c) => { eyes.set('sad'); card('🤚', 'Pet me? Stroke my face', 3000); await say('sad', 3); await c.wait(2000); settle(); });
+    if (w === 'play') return run('wants play', 10, async (c) => { eyes.set('bored'); SFX.yawn(); await c.wait(900); eyes.set('curious', 'question'); SFX.question(); await card('🎲', 'Play with me? Hold the circle for games', 3200); });
+    if (w === 'sleep') return run('wants sleep', 10, async (c) => { eyes.set('sleepy'); SFX.yawn(); await card('🌙', 'I\'m sleepy. Press 9 to put me to bed', 3000); });
     return run('idle', 10, async (c) => { const e = pick(['curious', 'happy', 'wink', 'thinking']); eyes.set(e); if (Math.random() < 0.5) await say(e === 'happy' ? 'happy' : 'curious', 2); await c.wait(1500); });
   }
   // Docked and idle: a small work-site moment, no face-watching.
