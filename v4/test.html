@@ -86,7 +86,9 @@
       <div class="row">Speed <input type="range" id="rSpeed" min="0.2" max="1" step="0.05" value="0.6"> <span id="vSpeed">0.6</span></div>
       <div class="row">Kick <input type="range" id="rKick" min="0.3" max="1" step="0.02" value="0.6"> <span id="vKick">0.60</span></div>
       <div class="row">Crawl <input type="range" id="rRun" min="0.15" max="0.9" step="0.01" value="0.38"> <span id="vRun">0.38</span></div>
+      <label class="row"><input type="checkbox" id="cBench" checked> <b>bench mode</b>: wheels in the air (no picked-up, edge or obstacle stops)</label>
       <label class="row"><input type="checkbox" id="cPush"> push mode (no obstacle stop)</label>
+      <div class="row">Wheels: <span id="vWheels" class="pill">–</span></div>
     </div>
   </div>
   <p class="note">Hold an arrow to drive. Find the lowest Crawl that still turns all 4 wheels from a stop at Speed 0.2, then add 0.03.</p>
@@ -184,6 +186,9 @@ async function carOpen() {
   pill('pCar', 'car: ' + car.dev.name, 'ok');
   log('logBt', 'car connected: ' + car.dev.name);
   carSend({ c: 'speed', max: 1 });   // the page scales speed itself
+  carSend({ c: 'mode', bench: $('cBench').checked ? 1 : 0, push: $('cPush').checked ? 1 : 0 });
+  carSend({ c: 'tune', kick: +$('rKick').value, run: +$('rRun').value });
+  pill('vWheels', 'ok', 'ok');
 }
 function carGone() {
   if (!car.up && car.looping) return;
@@ -193,11 +198,26 @@ function carGone() {
   if (load.on) { load.drops++; $('vDrops').textContent = load.drops; }
   carLoop();
 }
+// After a reload, Chrome only lets a remembered device connect once it has heard it advertise.
+async function listenFor(dev, label, open, isUp) {
+  if (!dev.watchAdvertisements || dev.__watching) return;
+  dev.__watching = true;
+  dev.addEventListener('advertisementreceived', async () => {
+    if (isUp() || dev.__opening) return;
+    dev.__opening = true;
+    try { log('logBt', label + ': heard it, connecting'); await open(); } catch (e) { log('logBt', label + ': ' + e.message); }
+    dev.__opening = false;
+  });
+  try { await dev.watchAdvertisements(); log('logBt', label + ': listening for it'); }
+  catch (e) { dev.__watching = false; log('logBt', label + ': cannot listen (' + e.message + ')'); }
+}
 async function carLoop() {                    // one loop only, forever, while this page is open
   if (car.looping) return; car.looping = true;
+  listenFor(car.dev, 'car', carOpen, () => car.up);
   let wait = 1500;
   while (!car.up) {
     await sleep(wait);
+    if (car.up || car.dev.__opening) continue;
     try { log('logBt', 'car: trying…'); await carOpen(); } catch (e) { wait = Math.min(wait * 1.5, 6000); }
   }
   car.looping = false;
@@ -205,7 +225,7 @@ async function carLoop() {                    // one loop only, forever, while t
 async function carConnect(pick) {
   if (!bt) return;
   try {
-    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && x.name.startsWith('RobotBuddy')); if (d) car.dev = d; }
+    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && x.name.startsWith('RobotBuddy')); if (d) { car.dev = d; car.dev.addEventListener('gattserverdisconnected', carGone); carLoop(); return; } }
     if (!car.dev || pick) car.dev = await bt.requestDevice({ filters: [{ namePrefix: 'RobotBuddy' }], optionalServices: [UART] });
     car.dev.removeEventListener('gattserverdisconnected', carGone);
     car.dev.addEventListener('gattserverdisconnected', carGone);
@@ -224,7 +244,7 @@ function carData(e) {
     else if (m.t === 'floor') $('cFloor').textContent = `${m.l} / ${m.m} / ${m.r}`;
     else if (m.t === 'lifted') { $('cLift').textContent = m.on ? 'YES' : 'no'; log('logCar', m.on ? 'picked up: wheels stopped' : 'put down'); }
     else if (m.t === 'edge') log('logCar', 'TABLE EDGE: stopped and backed off');
-    else if (m.t === 'blocked') log('logCar', 'blocked (edge lockout or obstacle)');
+    else if (m.t === 'blocked') { const why = { lifted: 'picked up / floor sensors see nothing', edge: 'table-edge lockout', obstacle: 'something closer than 8 cm' }[m.why] || m.why || '?'; pill('vWheels', 'blocked: ' + why, 'bad'); log('logCar', 'wheels refused: ' + why); }
     else if (m.t === 'ir') irKey(m.k);
     else if (m.t === 'servo') { const s = servos[m.ch]; if (s) s.pos.textContent = m.a + '°'; }
     else if (m.t === 'hello') hello(m);
@@ -261,6 +281,10 @@ $('rSpeed').oninput = () => { $('vSpeed').textContent = $('rSpeed').value; carSe
 const tune = () => { $('vKick').textContent = (+$('rKick').value).toFixed(2); $('vRun').textContent = (+$('rRun').value).toFixed(2); carSend({ c: 'tune', kick: +$('rKick').value, run: +$('rRun').value }); };
 $('rKick').oninput = tune; $('rRun').oninput = tune;
 $('cPush').onchange = () => carSend({ c: 'mode', push: $('cPush').checked ? 1 : 0 });
+$('cBench').onchange = () => { carSend({ c: 'mode', bench: $('cBench').checked ? 1 : 0 }); pill('vWheels', 'ok', 'ok'); };
+// Remember the motor tuning between visits.
+for (const id of ['rKick', 'rRun', 'rSpeed']) { const v = store.get(id, null); if (v !== null) $(id).value = v; $(id).addEventListener('change', () => store.set(id, $(id).value)); }
+$('vKick').textContent = (+$('rKick').value).toFixed(2); $('vRun').textContent = (+$('rRun').value).toFixed(2); $('vSpeed').textContent = $('rSpeed').value;
 
 // ---------------- Servos ----------------
 const servos = {};
@@ -337,14 +361,15 @@ function ttGone() {
 }
 async function ttLoop() {
   if (tt.looping) return; tt.looping = true;
+  listenFor(tt.dev, 'turntable', ttOpen, () => tt.up);
   let wait = 2000;
-  while (!tt.up) { await sleep(wait); try { log('logBt', 'turntable: trying…'); await ttOpen(); } catch (e) { wait = Math.min(wait * 1.5, 8000); } }
+  while (!tt.up) { await sleep(wait); if (tt.up || tt.dev.__opening) continue; try { log('logBt', 'turntable: trying…'); await ttOpen(); } catch (e) { wait = Math.min(wait * 1.5, 8000); } }
   tt.looping = false;
 }
 async function ttConnect(pick) {
   if (!bt) return;
   try {
-    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && /^QM-/i.test(x.name)); if (d) tt.dev = d; }
+    if (!pick && hasGet) { const d = (await listKnown()).find((x) => x.name && /^QM-/i.test(x.name)); if (d) { tt.dev = d; tt.dev.addEventListener('gattserverdisconnected', ttGone); ttLoop(); return; } }
     if (!tt.dev || pick) tt.dev = await bt.requestDevice({ filters: [{ namePrefix: 'QM-' }], optionalServices: [SVC] });
     tt.dev.removeEventListener('gattserverdisconnected', ttGone);
     tt.dev.addEventListener('gattserverdisconnected', ttGone);

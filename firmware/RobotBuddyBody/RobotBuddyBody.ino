@@ -28,7 +28,7 @@
     {"c":"relax"}                                all servos limp now
     {"c":"cal","ch":"front","home":deg,"min":deg,"max":deg,"up":deg}   save limits (up = "tool is up" angle)
     {"c":"speed","max":0.2..1}
-    {"c":"mode","push":0|1,"trailer":0|1}        push = allow driving into things (follow-hand, scooping)
+    {"c":"mode","push":0|1,"trailer":0|1,"bench":0|1}   push = allow driving into things; bench = wheels in the air (test page)
     {"c":"lock","arrows":0|1}                    1 = ignore the remote's arrows (picked up, tipped, charging)
     {"c":"edge","on":0|1}                        table-edge stop on/off (dark carpet)
     {"c":"tune","kick":0..1,"run":0..1}          motor kick-start and lowest running power
@@ -39,7 +39,7 @@
     {"t":"dist","cm":N}            (-1 = no echo / unknown)
     {"t":"floor","l":N,"m":N,"r":N}  raw readings every 500 ms (for calibration)
     {"t":"ir","k":"up|down|left|right|ok|0-9|*|#"}
-    {"t":"edge"}  {"t":"lifted","on":0|1}  {"t":"blocked"}  {"t":"servo","ch":"front","a":deg}
+    {"t":"edge"}  {"t":"lifted","on":0|1}  {"t":"blocked","why":"lifted|edge|obstacle"}  {"t":"servo","ch":"front","a":deg}
 */
 
 #include <Arduino.h>
@@ -120,6 +120,7 @@ uint32_t allOffSince = 0;
 int lastDistance = -1;
 uint32_t lastDistRead = 0, lastDistSend = 0, lastFloorSend = 0, lastHello = 0;
 bool loadTest = false;
+bool benchMode = false;          // test bench: wheels in the air, so no picked-up / edge / obstacle stops
 uint32_t loadTestPhaseAt = 0;
 int loadTestPhase = 0;
 const char* resetReason = "unknown";
@@ -181,9 +182,9 @@ bool requestDrive(float l, float r, uint32_t ms, bool ir) {
   l = constrain(l, -1, 1); r = constrain(r, -1, 1);
   bool forward = (l + r) > 0.05;
   bool reverse = l < -0.02 && r < -0.02;
-  if (lifted && !loadTest) return false;
-  if (forward && edgeLock) { sendLine("{\"t\":\"blocked\"}"); return false; }
-  if (forward && !pushMode && !loadTest && !anyToolUp() && lastDistance > 0 && lastDistance < OBSTACLE_CM) { sendLine("{\"t\":\"blocked\"}"); return false; }
+  if (lifted && !loadTest && !benchMode) { sendLine("{\"t\":\"blocked\",\"why\":\"lifted\"}"); return false; }
+  if (forward && edgeLock && !benchMode) { sendLine("{\"t\":\"blocked\",\"why\":\"edge\"}"); return false; }
+  if (forward && !pushMode && !loadTest && !benchMode && !anyToolUp() && lastDistance > 0 && lastDistance < OBSTACLE_CM) { sendLine("{\"t\":\"blocked\",\"why\":\"obstacle\"}"); return false; }
   if (reverse && !ir) {   // the robot backing up by itself: short and slow (no rear sensor)
     l = max(l, -PHONE_REVERSE_MAX_POWER); r = max(r, -PHONE_REVERSE_MAX_POWER);
     if (ms == 0 || ms > PHONE_REVERSE_MAX_MS) ms = PHONE_REVERSE_MAX_MS;
@@ -409,6 +410,7 @@ void handleCommand(const String& j) {
   } else if (c == "mode") {
     if (jsonHas(j, "push")) pushMode = jsonNum(j, "push", 0) != 0;
     if (jsonHas(j, "trailer")) trailerMode = jsonNum(j, "trailer", 0) != 0;
+    if (jsonHas(j, "bench")) { benchMode = jsonNum(j, "bench", 0) != 0; if (benchMode) { lifted = false; edgeLock = false; } }
   } else if (c == "lock") {
     arrowsLocked = jsonNum(j, "arrows", 0) != 0;
     if (arrowsLocked && fromIr) hardStop();
@@ -545,7 +547,7 @@ void safetyStep() {
     // Picked up: all three see nothing for 100 ms, whichever way it was moving.
     if (off == 3) { if (!allOffSince) allOffSince = now; } else allOffSince = 0;
     bool nowLifted = allOffSince && now - allOffSince >= 100;
-    if (loadTest) nowLifted = false;   // wheels are in the air on purpose
+    if (loadTest || benchMode) nowLifted = false;   // wheels are in the air on purpose
     if (nowLifted != lifted) {
       lifted = nowLifted;
       if (lifted) { hardStop(); for (int i = 0; i < SERVO_COUNT; i++) servoDetach(i); }
@@ -553,7 +555,7 @@ void safetyStep() {
     }
     // Table edge going forward: 2 of 3 sensors, 3 readings in a row.
     bool goingForward = (curL + curR) > 0.05 || (wantL + wantR) > 0.05;
-    edgeHits = (edgeStopOn && !lifted && !loadTest && goingForward && off >= 2) ? edgeHits + 1 : 0;
+    edgeHits = (edgeStopOn && !lifted && !loadTest && !benchMode && goingForward && off >= 2) ? edgeHits + 1 : 0;
     if (edgeHits >= 3) {
       edgeHits = 0;
       hardStop();
@@ -575,7 +577,7 @@ void safetyStep() {
     lastDistRead = now;
     int d = readDistanceCm();
     lastDistance = d;
-    if (fwd && !pushMode && !loadTest && !anyToolUp() && d > 0 && d < OBSTACLE_CM) { hardStop(); sendLine("{\"t\":\"blocked\"}"); }
+    if (fwd && !pushMode && !loadTest && !benchMode && !anyToolUp() && d > 0 && d < OBSTACLE_CM) { hardStop(); sendLine("{\"t\":\"blocked\",\"why\":\"obstacle\"}"); }
     if (now - lastDistSend >= 200) { lastDistSend = now; sendLine(String("{\"t\":\"dist\",\"cm\":") + d + "}"); }
   }
 }
