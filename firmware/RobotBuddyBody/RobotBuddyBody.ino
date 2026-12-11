@@ -422,8 +422,9 @@ void handleCommand(const String& j) {
   } else if (c == "beep") {
     beep((int)jsonNum(j, "f", 1500), (int)jsonNum(j, "ms", 100));
   } else if (c == "loadtest") {
-    loadTest = jsonNum(j, "on", 0) != 0;
-    loadTestPhase = 0; loadTestPhaseAt = millis();
+    bool on = jsonNum(j, "on", 0) != 0;
+    if (on && !loadTest) { loadTestPhase = 3; loadTestPhaseAt = 0; }   // only a fresh start resets the sequence
+    loadTest = on;
     if (!loadTest) { hardStop(); for (int i = 0; i < SERVO_COUNT; i++) servoCommand(i, cal[i].home, 90, false); }
   }
 }

@@ -102,7 +102,7 @@
 
 <section>
   <h2>V1 Servo power <small>5-minute load test</small></h2>
-  <p class="note">Plug the pan servo, an MG90S in pin 26 and one in pin 27, horns on, car on a box with wheels off the floor. This runs all three servos and the wheels hard at once, on purpose.</p>
+  <p class="note">Plug the pan servo, an MG90S in pin 26 and one in pin 27, horns on, car on a box with wheels off the floor. This runs all three servos and the wheels hard at once, on purpose, and swings the turntable back and forth (connect it first) so both Bluetooth links are busy.</p>
   <div class="row"><button class="green" id="bLoad">Start load test</button><button class="red" id="bLoadStop">Stop</button></div>
   <div class="kv">
     <span>Time</span><span id="vTime" class="big">–</span>
@@ -318,11 +318,12 @@ $('bLoad').onclick = () => {
     const s = Math.floor((Date.now() - load.start) / 1000);
     $('vTime').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 5:00`;
     if (car.up) carSend({ c: 'loadtest', on: 1 });     // keeps it going after a reconnect
+    if (tt.up && s % 3 === 0) ttSpin((s / 3) % 2 ? 1 : -1);   // turntable busy too: both Bluetooth links working
     if (s >= 300) stopLoad(true);
   }, 1000);
 };
 function stopLoad(done) {
-  clearInterval(load.timer); load.on = false; carSend({ c: 'loadtest', on: 0 });
+  clearInterval(load.timer); load.on = false; carSend({ c: 'loadtest', on: 0 }); ttStop();
   if (done) {
     const pass = load.drops === 0 && load.resets === 0;
     $('vResult').textContent = pass ? 'PASS' : 'FAIL: add the capacitor and run again';
