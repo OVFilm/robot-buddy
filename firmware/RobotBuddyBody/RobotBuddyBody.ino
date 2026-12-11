@@ -22,7 +22,7 @@
 
   Phone -> car (JSON lines)
     {"c":"hb"}                                   heartbeat, every 400 ms
-    {"c":"drive","l":-1..1,"r":-1..1,"ms":N}     wheels; ms 0 = until the next command
+    {"c":"drive","l":-1..1,"r":-1..1,"ms":N,"rc":0|1}  wheels; ms 0 = until the next command; rc 1 = Kaleb driving from the controller (no reverse cap)
     {"c":"stop"}
     {"c":"servo","ch":"pan|front|rear","a":deg,"spd":deg_per_s,"hold":0|1}
     {"c":"relax"}                                all servos limp now
@@ -122,7 +122,7 @@ uint32_t lastDistRead = 0, lastDistSend = 0, lastFloorSend = 0, lastHello = 0;
 bool loadTest = false;
 bool benchMode = false;          // test bench: wheels in the air, so no picked-up / edge / obstacle stops
 const char* resetReason = "unknown";
-const char* BUILD = "dec11-d";        // shown on the test page, so you can tell which upload is running
+const char* BUILD = "dec11-e";        // shown on the test page, so you can tell which upload is running
 
 // ================================================================
 // Motors
@@ -177,14 +177,14 @@ float speedLimit() {
   return lim;
 }
 // Ask for wheel power. Applies every limit; returns false if refused.
-bool requestDrive(float l, float r, uint32_t ms, bool ir) {
+bool requestDrive(float l, float r, uint32_t ms, bool ir, bool rc) {
   l = constrain(l, -1, 1); r = constrain(r, -1, 1);
   bool forward = (l + r) > 0.05;
   bool reverse = l < -0.02 && r < -0.02;
   if (lifted && !loadTest && !benchMode) { sendLine("{\"t\":\"blocked\",\"why\":\"lifted\"}"); return false; }
   if (forward && edgeLock && !benchMode) { sendLine("{\"t\":\"blocked\",\"why\":\"edge\"}"); return false; }
   if (forward && !pushMode && !loadTest && !benchMode && !anyToolUp() && lastDistance > 0 && lastDistance < OBSTACLE_CM) { sendLine("{\"t\":\"blocked\",\"why\":\"obstacle\"}"); return false; }
-  if (reverse && !ir) {   // the robot backing up by itself: short and slow (no rear sensor)
+  if (reverse && !ir && !rc) {   // the robot backing up by itself: short and slow (no rear sensor). Kaleb driving (remote or controller) is not capped.
     l = max(l, -PHONE_REVERSE_MAX_POWER); r = max(r, -PHONE_REVERSE_MAX_POWER);
     if (ms == 0 || ms > PHONE_REVERSE_MAX_MS) ms = PHONE_REVERSE_MAX_MS;
   }
@@ -384,7 +384,7 @@ void handleCommand(const String& j) {
   if (c == "hb") return;
   Serial.println(String("<- ") + j);
   if (c == "drive") {
-    requestDrive(jsonNum(j, "l", 0), jsonNum(j, "r", 0), (uint32_t)jsonNum(j, "ms", 0), false);
+    requestDrive(jsonNum(j, "l", 0), jsonNum(j, "r", 0), (uint32_t)jsonNum(j, "ms", 0), false, jsonNum(j, "rc", 0) != 0);
   } else if (c == "stop") {
     wantL = wantR = 0; driveUntil = 0;                 // ramped stop
   } else if (c == "servo") {
@@ -509,10 +509,10 @@ void handleIr() {
   if (isArrow) {
     if (arrowsLocked) return;
     float f = 0.8; bool ok = true;
-    if (!strcmp(k, "up"))    ok = requestDrive(f, f, 0, true);
-    if (!strcmp(k, "down"))  ok = requestDrive(-f * 0.7, -f * 0.7, 0, true);
-    if (!strcmp(k, "left"))  ok = requestDrive(-f * 0.7, f * 0.7, 0, true);
-    if (!strcmp(k, "right")) ok = requestDrive(f * 0.7, -f * 0.7, 0, true);
+    if (!strcmp(k, "up"))    ok = requestDrive(f, f, 0, true, false);
+    if (!strcmp(k, "down"))  ok = requestDrive(-f * 0.7, -f * 0.7, 0, true, false);
+    if (!strcmp(k, "left"))  ok = requestDrive(-f * 0.7, f * 0.7, 0, true, false);
+    if (!strcmp(k, "right")) ok = requestDrive(f * 0.7, -f * 0.7, 0, true, false);
     if (ok) irDriveUntil = millis() + 250;     // keeps going while held (repeats every ~110 ms)
   } else if (!strcmp(k, "ok")) {
     hardStop();
@@ -561,7 +561,7 @@ void safetyStep() {
       edgeLock = true; floorOkSince = 0;
       sendLine("{\"t\":\"edge\"}");
       delay(150);                                   // let it settle, then back off slowly ~5 cm
-      requestDrive(-0.45, -0.45, 350, false);
+      requestDrive(-0.45, -0.45, 350, false, false);
     }
     // Lockout clears once the arrow is released and the floor has read normal for 300 ms.
     if (edgeLock) {

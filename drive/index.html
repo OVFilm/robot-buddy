@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#16181c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<title>Scrappy controller</title>
+<style>
+  :root { --bg: #16181c; --panel: #23262d; --edge: #3a3f49; --yellow: #f2b632; --red: #e5383b; --green: #3ccf6e; --text: #f1f1f1; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  /* Top bar: link status, attachments, speed, settings. */
+  #top { display: flex; align-items: center; gap: 1.6vh; padding: 1.6vh 2vw; background: #0f1013; border-bottom: 3px solid var(--yellow); }
+  #link { font-size: 3.6vh; padding: 1vh 2vh; border-radius: 3vh; background: var(--panel); border: 2px solid var(--edge); color: var(--text); }
+  #link.up { border-color: var(--green); } #link.down { border-color: var(--red); }
+  #tools { display: flex; gap: 1.2vh; margin-left: auto; }
+  .tool { font-size: 6vh; width: 10vh; height: 10vh; border-radius: 2.4vh; background: var(--panel); border: 3px solid var(--edge); }
+  .tool.on { border-color: var(--yellow); background: #3a3220; }
+  #speed { font-size: 6vh; width: 10vh; height: 10vh; border-radius: 2.4vh; background: var(--panel); border: 3px solid var(--edge); }
+  #gear { font-size: 4.5vh; width: 8vh; height: 8vh; border-radius: 50%; background: transparent; border: 2px solid #333; color: #888; }
+  #gear.holding { border-color: var(--yellow); }
+  /* Main area: joystick left, attachment controls right. */
+  #main { display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; padding: 2vh 3vw 3vh; }
+  #stickZone { position: relative; display: flex; align-items: center; justify-content: center; }
+  #stickBase { width: 62vh; height: 62vh; border-radius: 50%; background: radial-gradient(#2c3038, #1d2026); border: 4px solid var(--edge); position: relative; box-shadow: inset 0 0 4vh #0008; }
+  #stickBase::before, #stickBase::after { content: ''; position: absolute; background: #ffffff10; }
+  #stickBase::before { left: 50%; top: 8%; bottom: 8%; width: 3px; margin-left: -1.5px; }
+  #stickBase::after { top: 50%; left: 8%; right: 8%; height: 3px; margin-top: -1.5px; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 22vh; height: 22vh; margin: -11vh 0 0 -11vh; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffd86b, var(--yellow) 55%, #b07d10); box-shadow: 0 1vh 3vh #000a; }
+  #right { display: grid; grid-template-rows: 1fr auto; gap: 2vh; }
+  #panel { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2.5vh; }
+  .big { font-size: 9vh; min-width: 24vh; height: 24vh; border-radius: 4vh; background: var(--panel); border: 4px solid var(--edge); color: var(--text); }
+  .big small { display: block; font-size: 3vh; color: #bbb; margin-top: .5vh; }
+  .big:active, .big.down { transform: scale(.96); border-color: var(--yellow); }
+  .big[disabled] { opacity: .35; }
+  #row { display: flex; gap: 2.5vh; justify-content: center; }
+  #horn { font-size: 8vh; width: 20vh; height: 17vh; border-radius: 4vh; background: #2a2f3a; border: 4px solid var(--edge); }
+  #stop { font-size: 5.5vh; font-weight: 900; color: #fff; width: 32vh; height: 17vh; border-radius: 4vh; background: var(--red); border: 4px solid #ff7a7c; letter-spacing: .1em; }
+  input[type=range].servo { width: 48vh; height: 8vh; }
+  /* Messages from the car. */
+  #banner { position: fixed; left: 50%; top: 18vh; transform: translateX(-50%); font-size: 5vh; font-weight: 800; padding: 1.5vh 4vh; border-radius: 3vh; background: #000d; border: 3px solid var(--yellow); pointer-events: none; }
+  #banner[hidden], #connect[hidden], #settings[hidden] { display: none; }
+  #connect { position: fixed; inset: 0; background: #000e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }
+  #connect button { font-size: 6vh; padding: 3vh 6vh; border-radius: 4vh; background: var(--yellow); color: #111; border: 0; font-weight: 800; }
+  #connect p { font-size: 3vh; color: #aaa; max-width: 80vw; text-align: center; }
+  #settings { position: fixed; inset: 0; background: #111; overflow-y: auto; padding: 3vh 4vw; touch-action: pan-y; font-size: 15px; }
+  #settings h2 { margin: 0 0 10px; } #settings h3 { margin: 18px 0 6px; color: #9ad; font-size: 15px; }
+  #settings button, #settings select, #settings input { font-size: 15px; padding: 8px 12px; margin: 3px 4px 3px 0; border-radius: 8px; background: #2a2a2a; color: #eee; border: 1px solid #444; }
+  #settings label { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; }
+  #sClose { float: right; }
+  #log { font: 11px/1.35 monospace; color: #9a9; white-space: pre-wrap; background: #000; padding: 8px; border-radius: 6px; max-height: 200px; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div id="top">
+  <button id="link" class="down">🔌 Car</button>
+  <div id="tools">
+    <button class="tool" data-tool="none" title="Just the car">🚗</button>
+    <button class="tool" data-tool="plow" title="Bulldozer plow">🚜</button>
+    <button class="tool" data-tool="dump" title="Dump trailer">🚛</button>
+    <button class="tool" data-tool="custom" title="Custom tool">🔧</button>
+  </div>
+  <button id="speed" title="Speed">🐢</button>
+  <button id="gear" title="Hold for settings">⚙️</button>
+</div>
+<div id="main">
+  <div id="stickZone"><div id="stickBase"><div id="knob"></div></div></div>
+  <div id="right">
+    <div id="panel"></div>
+    <div id="row"><button id="horn">📯</button><button id="stop">STOP</button></div>
+  </div>
+</div>
+<div id="banner" hidden></div>
+
+<div id="connect" hidden>
+  <button id="cGo">Connect the car</button>
+  <p>Turn the car on first. The phone remembers it after the first time.</p>
+</div>
+
+<div id="settings" hidden>
+  <button id="sClose">Close</button>
+  <h2>Settings</h2>
+  <div id="sStatus"></div>
+  <h3>Car</h3>
+  <button id="sPick">Connect a car (picker)</button>
+  <a href="../v4/test.html"><button>Test page (servo limits, tests)</button></a>
+  <label><input type="checkbox" id="sEdge"> Table-edge stop</label>
+  <h3>Driving</h3>
+  <label>Turtle speed <input type="range" id="sSlow" min="0.3" max="1" step="0.05"> <span id="vSlow"></span></label><br>
+  <label>Rabbit speed <input type="range" id="sFast" min="0.3" max="1" step="0.05"> <span id="vFast"></span></label><br>
+  <label>Kick <input type="range" id="sKick" min="0.3" max="1" step="0.05"> <span id="vKick"></span></label>
+  <label>Crawl <input type="range" id="sCrawl" min="0.05" max="0.5" step="0.01"> <span id="vCrawl"></span></label><br>
+  <label>Turning <input type="range" id="sTurn" min="0.3" max="1" step="0.05"> <span id="vTurn"></span></label>
+  <label><input type="checkbox" id="sTilt"> Tilt the phone to steer</label>
+  <h3>Sound and feel</h3>
+  <label><input type="checkbox" id="sEngine"> Engine sound</label>
+  <label><input type="checkbox" id="sBuzz"> Vibration</label>
+  <label>Volume <input type="range" id="sVol" min="0" max="1" step="0.05"></label>
+  <h3>Custom tool</h3>
+  <label>Servo <select id="sCh"><option value="front">Front (pin 26)</option><option value="rear">Rear (pin 27)</option><option value="pan">Pan (pin 25)</option></select></label>
+  <p style="color:#999">Limits come from the test page (Home, Min, Max, Up). The car never moves a servo past them.</p>
+  <h3>Log</h3>
+  <div id="log"></div>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
