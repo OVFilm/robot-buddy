@@ -121,9 +121,8 @@ int lastDistance = -1;
 uint32_t lastDistRead = 0, lastDistSend = 0, lastFloorSend = 0, lastHello = 0;
 bool loadTest = false;
 bool benchMode = false;          // test bench: wheels in the air, so no picked-up / edge / obstacle stops
-uint32_t loadTestPhaseAt = 0;
-int loadTestPhase = 0;
 const char* resetReason = "unknown";
+const char* BUILD = "dec11-d";        // shown on the test page, so you can tell which upload is running
 
 // ================================================================
 // Motors
@@ -369,7 +368,7 @@ int servoIndex(const String& n) {
   return -1;
 }
 void sendHello() {
-  String s = String("{\"t\":\"hello\",\"fw\":4,\"reset\":\"") + resetReason + "\",\"up\":" + (millis() / 1000) + ",\"servos\":[";
+  String s = String("{\"t\":\"hello\",\"fw\":4,\"build\":\"") + BUILD + "\",\"reset\":\"" + resetReason + "\",\"up\":" + (millis() / 1000) + ",\"servos\":[";
   for (int i = 0; i < SERVO_COUNT; i++) {
     if (i) s += ",";
     s += String("{\"ch\":\"") + SERVO_NAMES[i] + "\",\"home\":" + (int)cal[i].home + ",\"min\":" + (int)cal[i].minA +
@@ -423,7 +422,6 @@ void handleCommand(const String& j) {
     beep((int)jsonNum(j, "f", 1500), (int)jsonNum(j, "ms", 100));
   } else if (c == "loadtest") {
     bool on = jsonNum(j, "on", 0) != 0;
-    if (on && !loadTest) { loadTestPhase = 3; loadTestPhaseAt = 0; }   // only a fresh start resets the sequence
     loadTest = on;
     if (!loadTest) { hardStop(); for (int i = 0; i < SERVO_COUNT; i++) servoCommand(i, cal[i].home, 90, false); }
   }
@@ -583,15 +581,12 @@ void safetyStep() {
   }
 }
 
+// The wheels in the load test are driven by the test page through the normal drive path
+// (the same one the app uses), so this only keeps the heartbeat alive.
 void loadTestStep() {
   if (!loadTest) return;
-  uint32_t now = millis();
-  if (now - loadTestPhaseAt < 1500) return;
-  loadTestPhaseAt = now;
-  loadTestPhase = (loadTestPhase + 1) % 4;
-  lastHeartbeat = now;   // the test drives itself
-  float p = 0.8;
-  if (loadTestPhase == 0) { wantL = p; wantR = p; }
+  lastHeartbeat = millis();
+}
   if (loadTestPhase == 1) { wantL = -p; wantR = -p; }
   if (loadTestPhase == 2) { wantL = p; wantR = -p; }
   if (loadTestPhase == 3) { wantL = -p; wantR = p; }

@@ -251,7 +251,7 @@ function carData(e) {
   }
 }
 function hello(m) {
-  $('cFw').textContent = 'v' + m.fw; $('cReset').textContent = m.reset; $('cUp').textContent = m.up + ' s';
+  $('cFw').textContent = 'v' + m.fw + (m.build ? ' · build ' + m.build : ' · OLD build: re-upload'); $('cReset').textContent = m.reset; $('cUp').textContent = m.up + ' s';
   if (car.lastUp !== null && m.up < car.lastUp) {
     log('logCar', 'BOARD RESET (' + m.reset + ')');
     if (load.on) { load.resets++; $('vResets').textContent = load.resets; }
@@ -313,6 +313,13 @@ $('bLoad').onclick = () => {
   Object.assign(load, { on: true, start: Date.now(), drops: 0, resets: 0 });
   $('vDrops').textContent = 0; $('vResets').textContent = 0; $('vResult').textContent = 'running…';
   carSend({ c: 'loadtest', on: 1 });
+  // Wheels: forward, back, spin left, spin right, 1.5 s each, through the normal drive path.
+  const pattern = [[1, 1], [-1, -1], [-1, 1], [1, -1]];
+  clearInterval(load.wheels);
+  load.wheels = setInterval(() => {
+    const [l, r] = pattern[Math.floor((Date.now() - load.start) / 1500) % 4];
+    carSend({ c: 'drive', l: 0.8 * l, r: 0.8 * r, ms: 400 });
+  }, 200);
   clearInterval(load.timer);
   load.timer = setInterval(() => {
     const s = Math.floor((Date.now() - load.start) / 1000);
@@ -323,7 +330,7 @@ $('bLoad').onclick = () => {
   }, 1000);
 };
 function stopLoad(done) {
-  clearInterval(load.timer); load.on = false; carSend({ c: 'loadtest', on: 0 }); ttStop();
+  clearInterval(load.timer); clearInterval(load.wheels); load.on = false; carSend({ c: 'loadtest', on: 0 }); carSend({ c: 'stop' }); ttStop();
   if (done) {
     const pass = load.drops === 0 && load.resets === 0;
     $('vResult').textContent = pass ? 'PASS' : 'FAIL: add the capacitor and run again';
