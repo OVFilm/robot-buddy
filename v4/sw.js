@@ -1,6 +1,6 @@
 // Scrappy v4 offline support: app files network-first (updates show after a reload), cached for
 // offline; the face model is cache-first. Only covers /v4/ (the old app has its own worker).
-const CACHE = 'scrappy-v4-1';
+const CACHE = 'scrappy-v4-2';
 const CORE = ['./', 'index.html', 'test.html', 'manifest.webmanifest',
   'js/main.js', 'js/util.js', 'js/eyes.js', 'js/voice.js', 'js/car.js', 'js/turntable.js', 'js/motion.js', 'js/camera.js', 'js/mind.js', 'js/brain.js', 'js/ui.js',
   '../vendor/face-api/face-api.esm.js', '../vendor/face-api/model/tiny_face_detector_model-weights_manifest.json', '../vendor/face-api/model/tiny_face_detector_model.bin',

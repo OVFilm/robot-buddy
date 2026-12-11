@@ -193,7 +193,11 @@ export class SolidEyes {
     c.beginPath(); c.moveTo(xOut, top - h); c.lineTo(xIn, top - h); c.lineTo(xIn, yIn); c.lineTo(xOut, yOut); c.closePath(); c.fill();
     c.fillRect(cx - w, bot - lidB * h, w * 2, h);
     if (E.happy > 0.02) {
-      const cut = bot - h * 0.4 * E.happy; c.fillRect(cx - w, cut, w * 2, h); c.beginPath(); c.ellipse(cx, cut, w * 0.34, h * 0.28 * E.happy, 0, 0, Math.PI * 2); c.fill();
+      // Happy = the bottom of the eye pushed up, with a gentle curve right across the eye (like
+      // cheeks rising). The curve is wider than the eye, so it never leaves a notch or "pupil".
+      const cut = bot - h * 0.3 * E.happy;
+      c.fillRect(cx - w, cut, w * 2, h);
+      c.beginPath(); c.ellipse(cx, cut, w * 0.75, h * 0.12 * E.happy, 0, 0, Math.PI * 2); c.fill();
     }
     c.restore();
   }
