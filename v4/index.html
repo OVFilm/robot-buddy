@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<title>Scrappy</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; color: #eee; }
+  #face { position: fixed; inset: 0; display: block; }
+  #start { position: fixed; inset: 0; background: #000; color: #2fe6d0; border: 0; font-size: 7vh; font-weight: 700; letter-spacing: .05em; }
+  #badge { position: fixed; bottom: 14px; right: 100px; width: 46px; height: 46px; border-radius: 50%; border: 2px solid #2fe6d055; background: #2fe6d011; transition: transform .9s, background .9s; }
+  #badge.holding { transform: scale(1.5); background: #2fe6d066; }
+  .overlay { position: fixed; inset: 0; background: #000d; display: flex; align-items: center; justify-content: center; }
+  .overlay[hidden] { display: none; }
+  #pictures .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4vh; }
+  #pictures button { font-size: 13vh; width: 22vh; height: 22vh; border-radius: 5vh; background: #1a1a1a; border: 3px solid #333; }
+  #pictures button[hidden] { display: none; }
+  #pin .pad { display: grid; grid-template-columns: repeat(3, 64px); gap: 10px; }
+  #pin button { height: 56px; font-size: 24px; border-radius: 10px; background: #222; color: #eee; border: 1px solid #444; }
+  #pinDots { font-size: 28px; letter-spacing: 8px; text-align: center; margin-bottom: 14px; }
+  #parent { align-items: stretch; justify-content: stretch; background: #111; }
+  #parent .wrap { flex: 1; overflow-y: auto; padding: 14px 18px; touch-action: pan-y; }
+  #parent h2 { margin: 6px 0 10px; font-size: 18px; }
+  #parent h3 { margin: 16px 0 6px; font-size: 15px; color: #9ad; }
+  .chk { display: grid; grid-template-columns: 22px 120px 1fr; gap: 6px; padding: 5px 0; border-bottom: 1px solid #222; font-size: 14px; }
+  .chk i { font-style: normal; color: #aaa; } .chk.ok span { color: #5d5; } .chk.bad span { color: #f55; } .chk.warn span { color: #db5; }
+  #parent button, #parent select, #parent input { font-size: 15px; padding: 8px 12px; margin: 3px 4px 3px 0; border-radius: 8px; background: #2a2a2a; color: #eee; border: 1px solid #444; }
+  #parent label { display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 14px; }
+  #pColours button { width: 38px; height: 38px; border-radius: 50%; }
+  #log { font: 11px/1.35 monospace; color: #9a9; white-space: pre-wrap; background: #000; padding: 8px; border-radius: 6px; max-height: 220px; overflow-y: auto; }
+  #pClose { position: sticky; top: 0; float: right; }
+</style>
+</head>
+<body>
+<canvas id="face"></canvas>
+<div id="badge" title="Hold for pictures"></div>
+
+<div id="pictures" class="overlay" hidden>
+  <div class="grid">
+    <button data-k="1" data-where="car">⬆️</button>
+    <button data-k="2" data-where="car">⬇️</button>
+    <button data-k="3" data-where="car">🚛</button>
+    <button data-k="5" data-where="creature">🙈</button>
+    <button data-k="6" data-where="creature">✋</button>
+    <button data-k="7" data-where="creature">🚦</button>
+    <button data-k="4">🎵</button>
+    <button data-k="0">⭐</button>
+    <button data-k="9">🌙</button>
+  </div>
+</div>
+
+<div id="pin" class="overlay" hidden>
+  <div>
+    <div id="pinDots"></div>
+    <div class="pad">
+      <button data-pin="1">1</button><button data-pin="2">2</button><button data-pin="3">3</button>
+      <button data-pin="4">4</button><button data-pin="5">5</button><button data-pin="6">6</button>
+      <button data-pin="7">7</button><button data-pin="8">8</button><button data-pin="9">9</button>
+      <button data-pin="x">✕</button><button data-pin="0">0</button><span></span>
+    </div>
+  </div>
+</div>
+
+<div id="parent" class="overlay" hidden>
+  <div class="wrap">
+    <button id="pClose">Close</button>
+    <h2>Start checklist</h2>
+    <div id="checklist"></div>
+    <h3>Connections</h3>
+    <button id="pCar">Connect car</button><button id="pTT">Connect turntable</button>
+    <h3>Docking and head</h3>
+    <button id="pDock">Phone is on the turntable now: set dock angle</button>
+    <button id="pForward">Head faces forward now</button><button id="pFaceFwd">Turn head to forward</button>
+    <label><input type="checkbox" id="pFlip"> Turntable direction flipped</label>
+    <label><input type="checkbox" id="pStuck"> Turntable reconnect fix</label>
+    <h3>Tool and car</h3>
+    <select id="pTool"><option value="blade">Bulldozer blade</option><option value="trailer">Dump trailer</option><option value="none">No tool</option></select>
+    <label><input type="checkbox" id="pEdge"> Table-edge stop</label>
+    <button id="pRelax">Servos limp</button>
+    <a href="test.html"><button>Test page (calibration)</button></a>
+    <h3>Scrappy</h3>
+    <label>Name <input id="pName" size="10"></label>
+    <label>Volume <input id="pVol" type="range" min="0" max="1" step="0.05"></label>
+    <div id="pColours"></div>
+    <label>New PIN <input id="pPin" size="4" inputmode="numeric" placeholder="4 digits"></label>
+    <h3>Log</h3>
+    <div id="log"></div>
+  </div>
+</div>
+
+<button id="start">Tap to wake Scrappy</button>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
